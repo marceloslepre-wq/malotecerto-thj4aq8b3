@@ -1,0 +1,213 @@
+import { useState, useEffect } from 'react'
+import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom'
+import { useAuth } from '@/context/AuthContext'
+import { Home, Store, Users, Briefcase, User, LogOut, ShieldCheck, Building2 } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { rotuloPapel } from '@/lib/formatters'
+import { Button } from '@/components/ui/button'
+
+export default function Layout() {
+  const { user, logout } = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [isScrolled, setIsScrolled] = useState(false)
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setIsScrolled(window.scrollY > 10)
+    }
+    window.addEventListener('scroll', handleScroll)
+    return () => window.removeEventListener('scroll', handleScroll)
+  }, [])
+
+  if (!user) {
+    return (
+      <main className="min-h-screen bg-[#F4F2ED]">
+        <Outlet />
+      </main>
+    )
+  }
+
+  const isDono = user.role === 'dono'
+
+  // Itens de navegação de acordo com o papel
+  const navItems = isDono
+    ? [
+        { path: '/inicio', label: 'Início', icon: Home },
+        { path: '/lojas', label: 'Lojas', icon: Store },
+        { path: '/usuarios', label: 'Usuários', icon: Users },
+        { path: '/malotes', label: 'Malotes', icon: Briefcase },
+        { path: '/perfil', label: 'Perfil', icon: User },
+      ]
+    : [
+        { path: '/inicio', label: 'Início', icon: Home },
+        { path: '/perfil', label: 'Perfil', icon: User },
+      ]
+
+  return (
+    <div className="min-h-screen bg-[#F4F2ED] flex flex-col md:flex-row text-[#1C2430]">
+      {/* SIDEBAR DESKTOP (>= 768px) */}
+      <aside className="hidden md:flex flex-col w-64 bg-[#173A5F] text-white p-5 fixed h-screen z-40 shadow-lg">
+        {/* Marca */}
+        <div className="flex items-center gap-3 pb-6 border-b border-white/10 mb-6">
+          <div className="w-10 h-10 rounded-xl bg-[#E4572E] flex items-center justify-center text-white shadow-md">
+            <ShieldCheck className="w-6 h-6" />
+          </div>
+          <div>
+            <h1 className="font-bold text-base tracking-tight leading-tight">Controle de</h1>
+            <p className="text-xs uppercase font-semibold tracking-wider text-amber-300">
+              Envelopes & Malotes
+            </p>
+          </div>
+        </div>
+
+        {/* Links do Menu */}
+        <nav className="flex-1 space-y-1.5">
+          {navItems.map((item) => {
+            const Icon = item.icon
+            const isActive = location.pathname === item.path
+            return (
+              <NavLink
+                key={item.path}
+                to={item.path}
+                className={cn(
+                  'flex items-center gap-3.5 px-4 py-3 rounded-xl font-medium text-sm transition-all press-pop',
+                  isActive
+                    ? 'bg-[#E4572E] text-white shadow-md'
+                    : 'text-white/80 hover:text-white hover:bg-white/10',
+                )}
+              >
+                <Icon className="w-5 h-5 flex-shrink-0" />
+                <span>{item.label}</span>
+              </NavLink>
+            )
+          })}
+        </nav>
+
+        {/* Rodapé da Sidebar: Usuário logado */}
+        <div className="pt-4 border-t border-white/10">
+          <div
+            onClick={() => navigate('/perfil')}
+            className="flex items-center gap-3 p-2 rounded-xl hover:bg-white/10 transition-colors cursor-pointer"
+          >
+            <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center font-bold text-sm text-white">
+              {user.name?.charAt(0)?.toUpperCase() || 'U'}
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-semibold truncate leading-tight">{user.name}</p>
+              <div className="flex items-center gap-1.5 text-xs text-white/70">
+                <span className="capitalize">{rotuloPapel(user.role)}</span>
+                {user.expand?.loja?.nome && (
+                  <span className="truncate">· {user.expand.loja.nome}</span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <Button
+            variant="ghost"
+            onClick={logout}
+            className="w-full mt-3 text-white/70 hover:text-white hover:bg-white/10 justify-start gap-2 h-10 px-3 rounded-xl"
+          >
+            <LogOut className="w-4 h-4" />
+            <span className="text-xs font-medium">Sair do sistema</span>
+          </Button>
+        </div>
+      </aside>
+
+      {/* ÁREA PRINCIPAL */}
+      <div className="flex-1 md:ml-64 flex flex-col min-h-screen">
+        {/* HEADER SUPERIOR FIXO */}
+        <header
+          className={cn(
+            'sticky top-0 z-30 bg-[#F4F2ED] px-4 md:px-8 py-3.5 flex items-center justify-between transition-all duration-200',
+            isScrolled
+              ? 'shadow-[0_4px_20px_rgba(23,58,95,0.08)] bg-[#F4F2ED]/95 backdrop-blur border-b border-black/5'
+              : '',
+          )}
+        >
+          {/* Logo no mobile */}
+          <div className="flex items-center gap-2.5 md:invisible">
+            <div className="w-9 h-9 rounded-xl bg-[#173A5F] flex items-center justify-center text-white shadow-sm">
+              <ShieldCheck className="w-5 h-5 text-[#E4572E]" />
+            </div>
+            <div>
+              <span className="font-bold text-sm text-[#173A5F] leading-none block">Controle</span>
+              <span className="text-[10px] font-semibold text-[#5B6675] tracking-wider uppercase">
+                Envelopes
+              </span>
+            </div>
+          </div>
+
+          <div className="hidden md:flex items-center gap-2">
+            <span className="text-sm font-semibold text-[#173A5F]">
+              Sistema de Custódia e Transporte
+            </span>
+          </div>
+
+          {/* Avatar e Perfil à direita */}
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => navigate('/perfil')}
+              className="flex items-center gap-2 p-1.5 rounded-full hover:bg-black/5 transition-colors press-pop"
+              title="Meu perfil"
+            >
+              <div className="w-9 h-9 rounded-full bg-[#173A5F] text-white flex items-center justify-center font-bold text-sm shadow-sm ring-2 ring-white">
+                {user.name?.charAt(0)?.toUpperCase() || 'U'}
+              </div>
+              <div className="hidden sm:block text-left pr-1">
+                <p className="text-xs font-semibold text-[#1C2430] leading-tight truncate max-w-[120px]">
+                  {user.name}
+                </p>
+                <p className="text-[11px] text-[#5B6675] leading-tight capitalize">
+                  {rotuloPapel(user.role)}
+                </p>
+              </div>
+            </button>
+          </div>
+        </header>
+
+        {/* CONTEÚDO DA PÁGINA */}
+        <main className="flex-1 px-4 sm:px-6 md:px-8 py-4 md:py-6 max-w-5xl w-full mx-auto pb-24 md:pb-8">
+          <Outlet />
+        </main>
+
+        {/* BARRA DE NAVEGAÇÃO INFERIOR MOBILE (< 768px) */}
+        <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-[#173A5F]/10 z-40 px-2 py-1 flex items-center justify-around shadow-[0_-4px_20px_rgba(23,58,95,0.06)]">
+          {navItems.map((item) => {
+            const Icon = item.icon
+            const isActive = location.pathname === item.path
+            return (
+              <NavLink
+                key={item.path}
+                to={item.path}
+                className={cn(
+                  'flex flex-col items-center justify-center min-w-[56px] min-h-[56px] py-1 px-2 rounded-xl transition-all press-pop relative',
+                  isActive ? 'text-[#E4572E]' : 'text-[#5B6675] hover:text-[#173A5F]',
+                )}
+              >
+                <Icon
+                  className={cn(
+                    'w-5 h-5 transition-transform',
+                    isActive && 'scale-110 stroke-[2.5]',
+                  )}
+                />
+                <span
+                  className={cn(
+                    'text-[11px] mt-1 font-medium',
+                    isActive && 'font-bold text-[#E4572E]',
+                  )}
+                >
+                  {item.label}
+                </span>
+                {isActive && (
+                  <span className="absolute bottom-1 w-1.5 h-1.5 rounded-full bg-[#E4572E]" />
+                )}
+              </NavLink>
+            )
+          })}
+        </nav>
+      </div>
+    </div>
+  )
+}

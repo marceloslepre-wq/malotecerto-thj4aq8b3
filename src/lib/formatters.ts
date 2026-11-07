@@ -1,0 +1,99 @@
+/**
+ * Utilitários centrais de formatação para o sistema Controle de Envelopes (pt-BR)
+ */
+
+/**
+ * Formata data no padrão dd/mm/aaaa
+ * Aceita Date, string ISO ou timestamp
+ */
+export function formatarData(data: string | Date | number | null | undefined): string {
+  if (!data) return '-'
+  try {
+    const d = typeof data === 'string' || typeof data === 'number' ? new Date(data) : data
+    if (isNaN(d.getTime())) return '-'
+    const dia = String(d.getDate()).padStart(2, '0')
+    const mes = String(d.getMonth() + 1).padStart(2, '0')
+    const ano = d.getFullYear()
+    return `${dia}/${mes}/${ano}`
+  } catch {
+    return '-'
+  }
+}
+
+/**
+ * Formata data e hora no padrão dd/mm/aaaa às HH:mm
+ */
+export function formatarDataHora(data: string | Date | number | null | undefined): string {
+  if (!data) return '-'
+  try {
+    const d = typeof data === 'string' || typeof data === 'number' ? new Date(data) : data
+    if (isNaN(d.getTime())) return '-'
+    const dia = String(d.getDate()).padStart(2, '0')
+    const mes = String(d.getMonth() + 1).padStart(2, '0')
+    const ano = d.getFullYear()
+    const horas = String(d.getHours()).padStart(2, '0')
+    const minutos = String(d.getMinutes()).padStart(2, '0')
+    return `${dia}/${mes}/${ano} às ${horas}:${minutos}`
+  } catch {
+    return '-'
+  }
+}
+
+/**
+ * Formata valor monetário no padrão pt-BR: R$ 1.234,56
+ */
+export function formatarMoeda(valor: number | string | null | undefined): string {
+  if (valor === null || valor === undefined || valor === '') return 'R$ 0,00'
+  const num = typeof valor === 'string' ? parseFloat(valor.replace(/[^\d.-]/g, '')) : valor
+  if (isNaN(num)) return 'R$ 0,00'
+
+  return new Intl.NumberFormat('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(num)
+}
+
+/**
+ * Rótulos legíveis para os papéis de usuário
+ */
+export const PAPEIS_USUARIO = {
+  dono: 'Dono',
+  caixa: 'Caixa',
+  motorista: 'Motorista',
+  financeiro: 'Financeiro',
+} as const
+
+export type PapelUsuario = keyof typeof PAPEIS_USUARIO
+
+export function rotuloPapel(papel?: string | null): string {
+  if (!papel) return '-'
+  return PAPEIS_USUARIO[papel as PapelUsuario] || papel
+}
+
+/**
+ * Rótulos e cores para situações de malote
+ */
+export const SITUACOES_MALOTE = {
+  disponivel: {
+    label: 'Disponível',
+    bg: 'bg-emerald-50',
+    text: 'text-emerald-700',
+    border: 'border-emerald-200',
+  },
+  em_uso: {
+    label: 'Em uso',
+    bg: 'bg-amber-50',
+    text: 'text-amber-800',
+    border: 'border-amber-200',
+  },
+  inativo: {
+    label: 'Inativo',
+    bg: 'bg-slate-100',
+    text: 'text-slate-600',
+    border: 'border-slate-200',
+  },
+} as const
+
+export type SituacaoMalote = keyof typeof SITUACOES_MALOTE
