@@ -1,11 +1,11 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { Toaster } from '@/components/ui/toaster'
 import { Toaster as Sonner } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { AuthProvider } from './context/AuthContext'
 import { ProtectedRoute, PublicOnlyRoute } from './components/ProtectedRoute'
-import { useAuth } from './context/AuthContext'
 import Layout from './components/Layout'
+import PapelPermitido from './components/PapelPermitido'
 
 // Páginas Públicas
 import Login from './pages/Login'
@@ -84,11 +84,14 @@ const App = () => (
             />
             <Route path="/entregas/:id" element={<EntregaComprovante />} />
 
-            {/* Novo fechamento: apenas Caixa e Gestor */}
+            {/* Novo fechamento: Cadastro é da Caixa. O Gestor consulta, não cadastra. */}
             <Route
               path="/fechamento-novo"
               element={
-                <PapelPermitido papéis={['caixa', 'gestor']}>
+                <PapelPermitido
+                  papéis={['caixa']}
+                  mensagemBloqueio="O cadastro de fechamento é feito pela Caixa. Como Gestor, você acompanha tudo em Início e em Meus volumes."
+                >
                   <FechamentoNovo />
                 </PapelPermitido>
               }
@@ -128,13 +131,5 @@ const App = () => (
     </AuthProvider>
   </BrowserRouter>
 )
-
-/** Bloqueia a rota para papéis não autorizados, redirecionando ao Início. */
-const PapelPermitido = ({ papéis, children }: { papéis: string[]; children: React.ReactNode }) => {
-  const { user } = useAuth()
-  if (!user) return <Navigate to="/login" replace />
-  if (!papéis.includes(user.role)) return <Navigate to="/inicio" replace />
-  return <>{children}</>
-}
 
 export default App

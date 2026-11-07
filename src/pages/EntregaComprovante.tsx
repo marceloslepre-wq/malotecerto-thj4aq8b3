@@ -1,24 +1,23 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { ArrowLeft, FileText, Loader2 } from 'lucide-react'
+import { ArrowLeft, FileText, Loader2, Printer, CheckCircle2, XCircle } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { formatarDataHora, formatarMoeda, rotuloPapel } from '@/lib/formatters'
-import { ROTULOS_SITUACAO_ENTREGA } from '@/types/entregas'
+import { ROTULOS_SITUACAO_ENTREGA, ROTULOS_OPCAO_RECUSA } from '@/types/entregas'
 import { buscarEntrega, listarItensDaEntrega } from '@/services/entregas'
-import type { Entrega } from '@/types/entregas'
+import type { Entrega, EntregaVolume } from '@/types/entregas'
 import type { Volume } from '@/types/database'
 import { getErrorMessage } from '@/lib/pocketbase/errors'
+import { IdentificacaoVolume } from '@/components/IdentificacaoVolume'
 
-/** Versão simplificada do comprovante de entrega — leitura apenas. */
+/** Comprovante completo da entrega — leitura e impressão. */
 export default function EntregaComprovante() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const [entrega, setEntrega] = useState<Entrega | null>(null)
-  const [itens, setItens] = useState<
-    { id: string; volume: string; expand?: { volume?: Volume } }[]
-  >([])
+  const [itens, setItens] = useState<EntregaVolume[]>([])
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
 
@@ -73,15 +72,26 @@ export default function EntregaComprovante() {
   const nomeEntregou = entrega.expand?.entregou_por?.name || '—'
   const nomeRecebeu = entrega.expand?.recebeu_por?.name || '—'
 
+  const recebidos = itens.filter((i) => i.resultado === 'recebido')
+  const recusados = itens.filter((i) => i.resultado === 'recusado')
+  const totalRecebido = recebidos.reduce((s, i) => s + (Number(i.expand?.volume?.valor) || 0), 0)
+
   return (
     <div className="space-y-5 animate-fade-in max-w-xl mx-auto">
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 print:hidden">
         <Button variant="outline" onClick={() => navigate(-1)} className="rounded-xl h-11">
           <ArrowLeft className="w-4 h-4 mr-2" /> Voltar
         </Button>
+        <Button
+          variant="outline"
+          onClick={() => window.print()}
+          className="rounded-xl h-11 ml-auto"
+        >
+          <Printer className="w-4 h-4 mr-2" /> Imprimir
+        </Button>
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden print:shadow-none print:border-0 print:rounded-none">
         <div className="bg-[#173A5F] text-white p-5 flex items-start justify-between gap-3">
           <div>
             <p className="text-xs uppercase tracking-wider text-amber-300 font-semibold">
@@ -101,27 +111,27 @@ export default function EntregaComprovante() {
               </Badge>
             </div>
             <div>
+              <p className="text-xs text-[#5B6675]">Destino</p>
+              <p className="font-semibold text-[#1C2430]">{rotuloPapel(entrega.papel_destino)}</p>
+            </div>
+            <div>
               <p className="text-xs text-[#5B6675]">Enviada em</p>
               <p className="font-semibold text-[#1C2430]">{formatarDataHora(entrega.enviado_em)}</p>
+            </div>
+            <div>
+              <p className="text-xs text-[#5B6675]">Confirmada em</p>
+              <p className="font-semibold text-[#1C2430]">
+                {entrega.confirmado_em ? formatarDataHora(entrega.confirmado_em) : '—'}
+              </p>
             </div>
             <div>
               <p className="text-xs text-[#5B6675]">Entregou</p>
               <p className="font-semibold text-[#1C2430]">{nomeEntregou}</p>
             </div>
             <div>
-              <p className="text-xs text-[#5B6675]">Destino</p>
-              <p className="font-semibold text-[#1C2430]">
-                {nomeRecebeu} ({rotuloPapel(entrega.papel_destino)})
-              </p>
+              <p className="text-xs text-[#5B6675]">Recebeu</p>
+              <p className="font-semibold text-[#1C2430]">{nomeRecebeu}</p>
             </div>
-            {entrega.confirmado_em && (
-              <div className="col-span-2">
-                <p className="text-xs text-[#5B6675]">Confirmada em</p>
-                <p className="font-semibold text-[#1C2430]">
-                  {formatarDataHora(entrega.confirmado_em)}
-                </p>
-              </div>
-            )}
           </div>
 
           <div className="border-t border-slate-100 pt-4">
@@ -130,35 +140,77 @@ export default function EntregaComprovante() {
               {itens.map((item) => {
                 const v = item.expand?.volume
                 const foto = urlFoto(v)
+                const recusado = item.resultado === 'recusado'
                 return (
                   <li
                     key={item.id}
-                    className="flex items-center gap-3 rounded-xl border border-slate-200 p-3"
+                    className={[
+                      'rounded-xl border p-3 flex items-start gap-3',
+                      recusado ? 'border-red-200 bg-red-50/60' : 'border-slate-200',
+                    ].join(' ')}
                   >
                     {foto ? (
                       <img
                         src={foto}
                         alt="Foto do volume"
-                        className="w-12 h-12 rounded-lg object-cover border border-slate-200"
+                        className="w-12 h-12 rounded-lg object-cover border border-slate-200 shrink-0"
                       />
                     ) : (
-                      <div className="w-12 h-12 rounded-lg bg-slate-100 flex items-center justify-center text-slate-400">
+                      <div className="w-12 h-12 rounded-lg bg-slate-100 flex items-center justify-center text-slate-400 shrink-0">
                         <FileText className="w-5 h-5" />
                       </div>
                     )}
-                    <div className="min-w-0">
-                      <p className="font-semibold text-[#1C2430] truncate">
-                        {v?.numero_envelope || 'Volume'}
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate">
+                        <IdentificacaoVolume volume={v ?? { tipo: '' }} className="text-sm" />
                       </p>
-                      <p className="text-xs text-[#5B6675]">
+                      <p className="text-xs text-[#5B6675] mt-0.5">
                         {v?.valor != null ? formatarMoeda(Number(v.valor)) : ''}
                       </p>
+                      <p
+                        className={[
+                          'text-xs mt-1 flex items-center gap-1 font-semibold',
+                          recusado ? 'text-red-700' : 'text-emerald-700',
+                        ].join(' ')}
+                      >
+                        {recusado ? (
+                          <>
+                            <XCircle className="w-3.5 h-3.5" /> Recusado
+                          </>
+                        ) : (
+                          <>
+                            <CheckCircle2 className="w-3.5 h-3.5" /> Recebido
+                          </>
+                        )}
+                      </p>
+                      {recusado && (
+                        <p className="text-xs text-red-700 mt-0.5">
+                          Motivo:{' '}
+                          {item.motivo_recusa_opcao === 'outro' && item.motivo_recusa_texto
+                            ? item.motivo_recusa_texto
+                            : ROTULOS_OPCAO_RECUSA[item.motivo_recusa_opcao || 'outro']}
+                          {item.motivo_recusa_opcao === 'outro' &&
+                            item.motivo_recusa_texto &&
+                            ' (Outro)'}
+                        </p>
+                      )}
                     </div>
                   </li>
                 )
               })}
               {itens.length === 0 && <li className="text-[#5B6675]">Nenhum volume listado.</li>}
             </ul>
+          </div>
+
+          <div className="border-t border-slate-100 pt-4 flex items-center justify-between">
+            <p className="font-semibold text-[#1C2430]">
+              Total recebido
+              <span className="text-xs font-normal text-[#5B6675] ml-2">
+                {recebidos.length} volume(s) recebido(s)
+                {recusados.length > 0 ? ` · ${recusados.length} recusado(s)` : ''}
+              </span>
+            </p>
+            <p className="text-lg font-bold text-emerald-700">{formatarMoeda(totalRecebido)}</p>
           </div>
         </div>
       </div>
