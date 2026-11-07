@@ -23,6 +23,9 @@ import Malotes from './pages/Malotes'
 import Perfil from './pages/Perfil'
 import FechamentoNovo from './pages/FechamentoNovo'
 import MeusVolumes from './pages/MeusVolumes'
+import EntregarVolumes from './pages/EntregarVolumes'
+import ReceberVolumes from './pages/ReceberVolumes'
+import EntregaComprovante from './pages/EntregaComprovante'
 import NotFound from './pages/NotFound'
 
 const App = () => (
@@ -62,21 +65,40 @@ const App = () => (
             <Route path="/perfil" element={<Perfil />} />
             <Route path="/meus-volumes" element={<MeusVolumes />} />
 
-            {/* Novo fechamento: apenas Caixa e Dono */}
+            {/* Entregas de volumes com confirmação dupla */}
+            <Route
+              path="/entregar"
+              element={
+                <PapelPermitido papéis={['caixa', 'motorista', 'financeiro']}>
+                  <EntregarVolumes />
+                </PapelPermitido>
+              }
+            />
+            <Route
+              path="/receber"
+              element={
+                <PapelPermitido papéis={['motorista', 'financeiro', 'gestor']}>
+                  <ReceberVolumes />
+                </PapelPermitido>
+              }
+            />
+            <Route path="/entregas/:id" element={<EntregaComprovante />} />
+
+            {/* Novo fechamento: apenas Caixa e Gestor */}
             <Route
               path="/fechamento-novo"
               element={
-                <PapelPermitido papéis={['caixa', 'dono']}>
+                <PapelPermitido papéis={['caixa', 'gestor']}>
                   <FechamentoNovo />
                 </PapelPermitido>
               }
             />
 
-            {/* Rotas exclusivas do Dono */}
+            {/* Rotas exclusivas do Gestor */}
             <Route
               path="/lojas"
               element={
-                <ProtectedRoute permitirApenasDono>
+                <ProtectedRoute permitirApenasGestor>
                   <Lojas />
                 </ProtectedRoute>
               }
@@ -84,7 +106,7 @@ const App = () => (
             <Route
               path="/usuarios"
               element={
-                <ProtectedRoute permitirApenasDono>
+                <ProtectedRoute permitirApenasGestor>
                   <Usuarios />
                 </ProtectedRoute>
               }
@@ -92,7 +114,7 @@ const App = () => (
             <Route
               path="/malotes"
               element={
-                <ProtectedRoute permitirApenasDono>
+                <ProtectedRoute permitirApenasGestor>
                   <Malotes />
                 </ProtectedRoute>
               }

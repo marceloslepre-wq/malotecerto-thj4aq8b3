@@ -90,7 +90,7 @@ export default function Login() {
                   id="identity"
                   type="text"
                   autoComplete="username"
-                  placeholder="ex.: dono@controle.com ou dono"
+                  placeholder="ex.: gestor@controle.com ou gestor"
                   value={identity}
                   onChange={(e) => {
                     setIdentity(e.target.value)
@@ -165,7 +165,7 @@ export default function Login() {
           {/* Aviso informativo */}
           <div className="mt-6 pt-5 border-t border-slate-100 text-center">
             <p className="text-xs text-[#5B6675]">
-              Acesso restrito a funcionários autorizados. O cadastro é realizado pelo Dono.
+              Acesso restrito a funcionários autorizados. O cadastro é realizado pelo Gestor.
             </p>
           </div>
         </div>

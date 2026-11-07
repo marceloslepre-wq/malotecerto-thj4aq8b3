@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
+import pb from '@/lib/pocketbase/client'
 import {
   Home,
   Store,
@@ -9,19 +10,22 @@ import {
   User,
   LogOut,
   ShieldCheck,
-  Building2,
   PackagePlus,
   Package,
+  Send,
+  PackageCheck,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { rotuloPapel } from '@/lib/formatters'
 import { Button } from '@/components/ui/button'
+import type { Entrega } from '@/types/entregas'
 
 export default function Layout() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const [isScrolled, setIsScrolled] = useState(false)
+  const [entregasPendentes, setEntregasPendentes] = useState(0)
 
   useEffect(() => {
     const handleScroll = () => {
@@ -31,6 +35,31 @@ export default function Layout() {
     return () => window.removeEventListener('scroll', handleScroll)
   }, [])
 
+  // Quantidade de entregas aguardando a MINHA confirmação (badge no menu)
+  useEffect(() => {
+    if (!user || !['motorista', 'financeiro', 'gestor'].includes(user.role)) {
+      setEntregasPendentes(0)
+      return
+    }
+    let ativo = true
+    const carregar = () => {
+      pb.collection('entregas')
+        .getList<Entrega>(1, 1, {
+          filter: `recebeu_por = "${user.id}" && situacao = "aguardando"`,
+        })
+        .then((res) => {
+          if (ativo) setEntregasPendentes(res.totalItems)
+        })
+        .catch(() => {})
+    }
+    carregar()
+    const timer = setInterval(carregar, 30000)
+    return () => {
+      ativo = false
+      clearInterval(timer)
+    }
+  }, [user, location.pathname])
+
   if (!user) {
     return (
       <main className="min-h-screen bg-[#F4F2ED]">
@@ -39,14 +68,16 @@ export default function Layout() {
     )
   }
 
-  const isDono = user.role === 'dono'
+  const isGestor = user.role === 'gestor'
   const isCaixa = user.role === 'caixa'
+  const podeEntregar = ['caixa', 'motorista', 'financeiro'].includes(user.role)
+  const podeReceber = ['motorista', 'financeiro', 'gestor'].includes(user.role)
 
   // Itens de navegação de acordo com o papel
-  const navItems: { path: string; label: string; icon: typeof Home }[] = isDono
+  const navItems: { path: string; label: string; icon: typeof Home; badge?: number }[] = isGestor
     ? [
         { path: '/inicio', label: 'Início', icon: Home },
-        { path: '/fechamento-novo', label: 'Novo fechamento', icon: PackagePlus },
+        { path: '/receber', label: 'Receber', icon: PackageCheck, badge: entregasPendentes },
         { path: '/meus-volumes', label: 'Meus volumes', icon: Package },
         { path: '/lojas', label: 'Lojas', icon: Store },
         { path: '/usuarios', label: 'Usuários', icon: Users },
@@ -56,12 +87,15 @@ export default function Layout() {
     : isCaixa
       ? [
           { path: '/inicio', label: 'Início', icon: Home },
-          { path: '/fechamento-novo', label: 'Novo fechamento', icon: PackagePlus },
+          { path: '/fechamento-novo', label: 'Fechamento', icon: PackagePlus },
+          { path: '/entregar', label: 'Entregar', icon: Send },
           { path: '/meus-volumes', label: 'Meus volumes', icon: Package },
           { path: '/perfil', label: 'Perfil', icon: User },
         ]
       : [
           { path: '/inicio', label: 'Início', icon: Home },
+          { path: '/entregar', label: 'Entregar', icon: Send },
+          { path: '/receber', label: 'Receber', icon: PackageCheck, badge: entregasPendentes },
           { path: '/meus-volumes', label: 'Meus volumes', icon: Package },
           { path: '/perfil', label: 'Perfil', icon: User },
         ]
@@ -101,6 +135,11 @@ export default function Layout() {
               >
                 <Icon className="w-5 h-5 flex-shrink-0" />
                 <span>{item.label}</span>
+                {!!item.badge && item.badge > 0 && (
+                  <span className="ml-auto inline-flex items-center justify-center min-w-[22px] h-[22px] px-1.5 rounded-full bg-amber-400 text-[#173A5F] text-xs font-bold">
+                    {item.badge}
+                  </span>
+                )}
               </NavLink>
             )
           })}
@@ -169,6 +208,16 @@ export default function Layout() {
 
           {/* Avatar e Perfil à direita */}
           <div className="flex items-center gap-3">
+            {podeReceber && entregasPendentes > 0 && (
+              <button
+                onClick={() => navigate('/receber')}
+                className="flex items-center gap-1.5 rounded-full bg-amber-100 border border-amber-300 px-3 py-1.5 text-xs font-bold text-amber-800 press-pop"
+                title="Entregas aguardando sua confirmação"
+              >
+                <PackageCheck className="w-4 h-4" />
+                {entregasPendentes} aguardando você
+              </button>
+            )}
             <button
               onClick={() => navigate('/perfil')}
               className="flex items-center gap-2 p-1.5 rounded-full hover:bg-black/5 transition-colors press-pop"
@@ -222,6 +271,11 @@ export default function Layout() {
                 >
                   {item.label}
                 </span>
+                {!!item.badge && item.badge > 0 && (
+                  <span className="absolute top-0.5 right-1 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-amber-400 text-[#173A5F] text-[10px] font-bold border-2 border-white">
+                    {item.badge}
+                  </span>
+                )}
                 {isActive && (
                   <span className="absolute bottom-1 w-1.5 h-1.5 rounded-full bg-[#E4572E]" />
                 )}

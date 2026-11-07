@@ -12,7 +12,7 @@ export interface UserRecord {
   username?: string
   name: string
   avatar?: string
-  role: 'caixa' | 'motorista' | 'financeiro' | 'dono'
+  role: 'caixa' | 'motorista' | 'financeiro' | 'gestor'
   loja?: string
   expand?: {
     loja?: Loja
@@ -51,7 +51,14 @@ export interface Fechamento {
 }
 
 export type TipoVolume = 'envelope_banco' | 'malote_lacre'
-export type SituacaoVolume = 'na_loja' | 'cancelado'
+export type SituacaoVolume =
+  | 'na_loja'
+  | 'cancelado'
+  | 'com_motorista'
+  | 'no_cofre'
+  | 'com_gestor'
+  | 'em_entrega'
+  | 'divergencia'
 
 export interface Volume {
   id: string
@@ -71,6 +78,10 @@ export interface Volume {
   cancelado_motivo?: string
   cancelado_por?: string
   cancelado_em?: string
+  divergencia_opcao?: 'nao_veio' | 'lacre_violado' | 'lacre_diferente' | 'danificado' | 'outro' | ''
+  divergencia_motivo?: string
+  entrega_atual?: string
+  responsavel_anterior?: string
   criado_por: string
   created: string
   updated: string
@@ -82,3 +93,11 @@ export interface Volume {
     criado_por?: UserRecord
   }
 }
+
+/** Situações que um volume pode assumir durante o fluxo de entregas. */
+export type SituacaoVolumeEntrega =
+  | 'em_entrega'
+  | 'com_motorista'
+  | 'no_cofre'
+  | 'com_gestor'
+  | 'divergencia'

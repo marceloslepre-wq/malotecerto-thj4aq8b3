@@ -594,7 +594,7 @@ export default function Malotes() {
                 <>
                   O malote <strong>"{confirmToggleMalote?.codigo}"</strong> será marcado como{' '}
                   <strong>Inativo</strong>. Ele não poderá ser colocado em uso até que seja
-                  reativado pelo Dono.
+                  reativado pelo Gestor.
                 </>
               )}
             </AlertDialogDescription>

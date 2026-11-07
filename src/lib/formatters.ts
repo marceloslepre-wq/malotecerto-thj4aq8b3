@@ -59,7 +59,7 @@ export function formatarMoeda(valor: number | string | null | undefined): string
  * Rótulos legíveis para os papéis de usuário
  */
 export const PAPEIS_USUARIO = {
-  dono: 'Dono',
+  gestor: 'Gestor',
   caixa: 'Caixa',
   motorista: 'Motorista',
   financeiro: 'Financeiro',
@@ -97,3 +97,59 @@ export const SITUACOES_MALOTE = {
 } as const
 
 export type SituacaoMalote = keyof typeof SITUACOES_MALOTE
+
+/**
+ * Rótulos e cores para as situações de volume (inclui o fluxo de entregas)
+ */
+export const SITUACOES_VOLUME: Record<
+  string,
+  { label: string; bg: string; text: string; border: string }
+> = {
+  na_loja: {
+    label: 'Na loja (com o caixa)',
+    bg: 'bg-emerald-50',
+    text: 'text-emerald-700',
+    border: 'border-emerald-200',
+  },
+  em_entrega: {
+    label: 'Em entrega',
+    bg: 'bg-amber-50',
+    text: 'text-amber-800',
+    border: 'border-amber-200',
+  },
+  com_motorista: {
+    label: 'Com o motorista',
+    bg: 'bg-blue-50',
+    text: 'text-blue-700',
+    border: 'border-blue-200',
+  },
+  no_cofre: {
+    label: 'No cofre do galpão',
+    bg: 'bg-indigo-50',
+    text: 'text-indigo-700',
+    border: 'border-indigo-200',
+  },
+  com_gestor: {
+    label: 'Com o gestor',
+    bg: 'bg-purple-50',
+    text: 'text-purple-700',
+    border: 'border-purple-200',
+  },
+  divergencia: {
+    label: 'Divergência',
+    bg: 'bg-red-50',
+    text: 'text-red-700',
+    border: 'border-red-200',
+  },
+  cancelado: {
+    label: 'Cancelado',
+    bg: 'bg-slate-100',
+    text: 'text-slate-600',
+    border: 'border-slate-200',
+  },
+}
+
+export function rotuloSituacaoVolume(situacao?: string | null): string {
+  if (!situacao) return '-'
+  return SITUACOES_VOLUME[situacao]?.label || situacao
+}

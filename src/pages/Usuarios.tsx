@@ -66,7 +66,7 @@ export default function Usuarios() {
   const [nome, setNome] = useState('')
   const [login, setLogin] = useState('')
   const [senha, setSenha] = useState('')
-  const [papel, setPapel] = useState<'caixa' | 'motorista' | 'financeiro' | 'dono'>('caixa')
+  const [papel, setPapel] = useState<'caixa' | 'motorista' | 'financeiro' | 'gestor'>('caixa')
   const [lojaId, setLojaId] = useState<string>('')
   const [pin, setPin] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -548,7 +548,7 @@ export default function Usuarios() {
               </Label>
               <Select
                 value={papel}
-                onValueChange={(val: 'caixa' | 'motorista' | 'financeiro' | 'dono') => {
+                onValueChange={(val: 'caixa' | 'motorista' | 'financeiro' | 'gestor') => {
                   setPapel(val)
                   if (val !== 'caixa' && fieldErrors.lojaId) {
                     setFieldErrors((prev) => ({ ...prev, lojaId: '' }))
@@ -563,7 +563,7 @@ export default function Usuarios() {
                   <SelectItem value="caixa">Caixa (cadastra volumes na loja)</SelectItem>
                   <SelectItem value="motorista">Motorista (retira e transporta volumes)</SelectItem>
                   <SelectItem value="financeiro">Financeiro (recebe no galpão)</SelectItem>
-                  <SelectItem value="dono">Dono (acesso total e administração)</SelectItem>
+                  <SelectItem value="gestor">Gestor (acesso total e administração)</SelectItem>
                 </SelectContent>
               </Select>
             </div>

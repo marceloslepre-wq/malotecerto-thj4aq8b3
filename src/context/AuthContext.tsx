@@ -71,7 +71,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Checar ativo também do lado do cliente caso hook falhe
       if (authData.record && authData.record.ativo === false) {
         pb.authStore.clear()
-        throw new Error('Usuário inativo. Fale com o Dono.')
+        throw new Error('Usuário inativo. Fale com o Gestor.')
       }
 
       setUser(authData.record as unknown as UserRecord)

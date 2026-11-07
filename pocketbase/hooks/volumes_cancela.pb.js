@@ -26,14 +26,20 @@ routerAdd(
       throw new NotFoundError('Volume não encontrado.')
     }
 
-    if (registro.getString('situacao') !== 'na_loja') {
+    const situacaoAtual = registro.getString('situacao')
+    if (situacaoAtual === 'em_entrega') {
+      throw new BadRequestError(
+        'Este volume está em entrega aguardando confirmação. Cancele a entrega primeiro.',
+      )
+    }
+    if (situacaoAtual !== 'na_loja' && situacaoAtual !== 'divergencia') {
       throw new BadRequestError('Este volume já foi cancelado.')
     }
 
     let canceladoPor = auth.id
     const pedidoPor = String(e.requestInfo().body.cancelado_por || '').trim()
-    // Apenas dono pode cancelar em nome de outro usuário
-    if (pedidoPor && pedidoPor !== auth.id && auth.getString('role') === 'dono') {
+    // Apenas gestor pode cancelar em nome de outro usuário
+    if (pedidoPor && pedidoPor !== auth.id && auth.getString('role') === 'gestor') {
       canceladoPor = pedidoPor
     }
 

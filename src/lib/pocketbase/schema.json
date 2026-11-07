@@ -1,15 +1,15 @@
 {
-  "generatedAt": "2026-11-07T15:05:42.199Z",
+  "generatedAt": "2026-11-07T18:17:35.116Z",
   "collections": [
     {
       "name": "users",
       "type": "auth",
       "apiRules": {
-        "list": "@request.auth.role = \"dono\" || id = @request.auth.id",
-        "view": "@request.auth.role = \"dono\" || id = @request.auth.id",
-        "create": "@request.auth.role = \"dono\"",
-        "update": "(@request.auth.role = \"dono\" || id = @request.auth.id) && (@request.auth.role = \"dono\" || (@request.body.role:changed = false && @request.body.ativo:changed = false && @request.body.loja:changed = false))",
-        "delete": null
+        "list": "@request.auth.role = \"gestor\" || id = @request.auth.id",
+        "view": "@request.auth.role = \"gestor\" || id = @request.auth.id",
+        "create": "@request.auth.role = \"gestor\"",
+        "update": "(@request.auth.role = \"gestor\" || id = @request.auth.id) && (@request.auth.role = \"gestor\" || (@request.body.role:changed = false && @request.body.ativo:changed = false && @request.body.loja:changed = false))",
+        "delete": ""
       },
       "fields": [
         {
@@ -43,7 +43,7 @@
           "type": "select",
           "required": true,
           "system": false,
-          "selectValues": ["caixa", "motorista", "financeiro", "dono"]
+          "selectValues": ["caixa", "motorista", "financeiro", "gestor"]
         },
         {
           "name": "pin",
@@ -78,9 +78,9 @@
       "apiRules": {
         "list": "@request.auth.id != \"\"",
         "view": "@request.auth.id != \"\"",
-        "create": "@request.auth.role = \"dono\"",
-        "update": "@request.auth.role = \"dono\"",
-        "delete": null
+        "create": "@request.auth.role = \"gestor\"",
+        "update": "@request.auth.role = \"gestor\"",
+        "delete": ""
       },
       "fields": [
         {
@@ -121,9 +121,9 @@
       "apiRules": {
         "list": "@request.auth.id != \"\"",
         "view": "@request.auth.id != \"\"",
-        "create": "@request.auth.role = \"dono\"",
-        "update": "@request.auth.role = \"dono\"",
-        "delete": null
+        "create": "@request.auth.role = \"gestor\"",
+        "update": "@request.auth.role = \"gestor\"",
+        "delete": ""
       },
       "fields": [
         {
@@ -180,8 +180,8 @@
         "list": "@request.auth.id != \"\"",
         "view": "@request.auth.id != \"\"",
         "create": "@request.auth.id != \"\"",
-        "update": null,
-        "delete": null
+        "update": "",
+        "delete": ""
       },
       "fields": [
         {
@@ -232,8 +232,8 @@
         "list": "@request.auth.id != \"\"",
         "view": "@request.auth.id != \"\"",
         "create": "@request.auth.id != \"\"",
-        "update": null,
-        "delete": null
+        "update": "",
+        "delete": ""
       },
       "fields": [
         {
@@ -298,7 +298,15 @@
           "type": "select",
           "required": true,
           "system": false,
-          "selectValues": ["na_loja", "cancelado"]
+          "selectValues": [
+            "na_loja",
+            "cancelado",
+            "com_motorista",
+            "no_cofre",
+            "com_gestor",
+            "em_entrega",
+            "divergencia"
+          ]
         },
         {
           "name": "responsavel_atual",
@@ -346,6 +354,19 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "divergencia_motivo",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "divergencia_opcao",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["nao_veio", "lacre_violado", "lacre_diferente", "danificado", "outro"]
         }
       ],
       "indexes": [
@@ -363,9 +384,9 @@
       "apiRules": {
         "list": "@request.auth.id != \"\"",
         "view": "@request.auth.id != \"\"",
-        "create": null,
-        "update": null,
-        "delete": null
+        "create": "",
+        "update": "",
+        "delete": ""
       },
       "fields": [
         {
@@ -397,6 +418,211 @@
         }
       ],
       "indexes": ["CREATE UNIQUE INDEX idx_lacres_usados_lacre ON lacres_usados (lacre)"]
+    },
+    {
+      "name": "entregas",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
+        "create": null,
+        "update": null,
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "numero",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "situacao",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["aguardando", "confirmada", "cancelada"]
+        },
+        {
+          "name": "entregou_por",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "recebeu_por",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "enviado_em",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "confirmado_em",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "papel_destino",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["motorista", "financeiro", "gestor"]
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_entregas_numero ON entregas (numero)",
+        "CREATE INDEX idx_entregas_recebeu ON entregas (recebeu_por, situacao)",
+        "CREATE INDEX idx_entregas_entregou ON entregas (entregou_por)"
+      ]
+    },
+    {
+      "name": "entrega_volumes",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
+        "create": null,
+        "update": null,
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "entrega",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "entregas"
+        },
+        {
+          "name": "volume",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "volumes"
+        },
+        {
+          "name": "resultado",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["recebido", "recusado"]
+        },
+        {
+          "name": "motivo_recusa_opcao",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["nao_veio", "lacre_violado", "lacre_diferente", "danificado", "outro"]
+        },
+        {
+          "name": "motivo_recusa_texto",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "lacre_digitado",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_entrega_volumes_entrega ON entrega_volumes (entrega)",
+        "CREATE INDEX idx_entrega_volumes_volume ON entrega_volumes (volume)",
+        "CREATE UNIQUE INDEX idx_entrega_volumes_unica ON entrega_volumes (entrega, volume)"
+      ]
+    },
+    {
+      "name": "lacre_tentativas",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
+        "create": null,
+        "update": null,
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "volume",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "volumes"
+        },
+        {
+          "name": "entrega",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "entregas"
+        },
+        {
+          "name": "tentado_por",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "lacre_digitado",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_lacre_tentativas_volume ON lacre_tentativas (volume)"]
     }
   ]
 }

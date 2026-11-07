@@ -22,7 +22,7 @@ export interface CriarUsuarioInput {
   login: string
   password?: string
   passwordConfirm?: string
-  role: 'caixa' | 'motorista' | 'financeiro' | 'dono'
+  role: 'caixa' | 'motorista' | 'financeiro' | 'gestor'
   loja?: string
   pin: string
   ativo?: boolean
@@ -64,7 +64,7 @@ export interface AtualizarUsuarioInput {
   login?: string
   password?: string
   passwordConfirm?: string
-  role?: 'caixa' | 'motorista' | 'financeiro' | 'dono'
+  role?: 'caixa' | 'motorista' | 'financeiro' | 'gestor'
   loja?: string
   pin?: string
   ativo?: boolean

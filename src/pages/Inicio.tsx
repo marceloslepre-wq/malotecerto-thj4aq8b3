@@ -32,10 +32,10 @@ export default function Inicio() {
   })
   const [loadingStats, setLoadingStats] = useState(false)
 
-  const isDono = user?.role === 'dono'
+  const isGestor = user?.role === 'gestor'
 
   useEffect(() => {
-    if (!isDono) return
+    if (!isGestor) return
 
     async function carregarEstatisticas() {
       setLoadingStats(true)
@@ -61,7 +61,7 @@ export default function Inicio() {
     }
 
     carregarEstatisticas()
-  }, [isDono])
+  }, [isGestor])
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -79,15 +79,15 @@ export default function Inicio() {
             Olá, {user?.name || 'Usuário'}!
           </h1>
           <p className="text-white/80 text-sm mt-1 max-w-xl">
-            {isDono
+            {isGestor
               ? 'Painel de controle do sistema de custódia e malotes. Gerencie suas lojas, usuários e malotes de transporte.'
               : 'Bem-vindo ao sistema de controle de envelopes e malotes. Suas atividades operacionais começam aqui.'}
           </p>
         </div>
       </div>
 
-      {/* Atalhos de volumes (Caixa e Dono) */}
-      {(isDono || user?.role === 'caixa') && (
+      {/* Atalhos de volumes (Caixa e Gestor) */}
+      {(isGestor || user?.role === 'caixa') && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Button
             onClick={() => navigate('/fechamento-novo')}
@@ -113,7 +113,7 @@ export default function Inicio() {
       )}
 
       {/* Atalho Meus volumes (Motorista e Financeiro) */}
-      {!isDono && user?.role !== 'caixa' && (
+      {!isGestor && user?.role !== 'caixa' && (
         <div className="grid grid-cols-1 gap-3">
           <Button
             onClick={() => navigate('/meus-volumes')}
@@ -128,8 +128,8 @@ export default function Inicio() {
         </div>
       )}
 
-      {/* Visão do Dono */}
-      {isDono ? (
+      {/* Visão do Gestor */}
+      {isGestor ? (
         <div className="space-y-6">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold text-[#173A5F]">Visão Geral</h2>
@@ -231,7 +231,7 @@ export default function Inicio() {
             </Card>
           </div>
 
-          {/* Atalhos Rápidos para o Dono */}
+          {/* Atalhos Rápidos para o Gestor */}
           <div className="space-y-3 pt-2">
             <h3 className="text-sm font-bold uppercase tracking-wider text-[#5B6675]">
               Ações Rápidas
