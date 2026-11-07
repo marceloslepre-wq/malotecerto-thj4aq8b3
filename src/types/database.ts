@@ -36,3 +36,49 @@ export interface Malote {
   created: string
   updated: string
 }
+
+export interface Fechamento {
+  id: string
+  data_movimento: string
+  loja: string
+  criado_por: string
+  expand?: {
+    loja?: Loja
+    criado_por?: UserRecord
+  }
+  created: string
+  updated: string
+}
+
+export type TipoVolume = 'envelope_banco' | 'malote_lacre'
+export type SituacaoVolume = 'na_loja' | 'cancelado'
+
+export interface Volume {
+  id: string
+  collectionId?: string
+  collectionName?: string
+  fechamento: string
+  tipo: TipoVolume
+  numero_envelope?: string
+  malote?: string
+  lacre?: string
+  valor: number
+  documentos?: string
+  foto: string
+  observacao?: string
+  situacao: SituacaoVolume
+  responsavel_atual: string
+  cancelado_motivo?: string
+  cancelado_por?: string
+  cancelado_em?: string
+  criado_por: string
+  created: string
+  updated: string
+  expand?: {
+    fechamento?: Fechamento
+    malote?: Malote
+    responsavel_atual?: UserRecord
+    cancelado_por?: UserRecord
+    criado_por?: UserRecord
+  }
+}

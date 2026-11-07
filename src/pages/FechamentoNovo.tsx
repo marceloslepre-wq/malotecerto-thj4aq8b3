@@ -1,0 +1,509 @@
+import { useState, useEffect } from 'react'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { z } from 'zod'
+import { useNavigate } from 'react-router-dom'
+import { useAuth } from '@/context/AuthContext'
+import { Plus, Trash2, Save, Loader2, Landmark, Package, X } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { useToast } from '@/hooks/use-toast'
+import { formatarMoeda } from '@/lib/formatters'
+import { salvarFechamento, type VolumeInput } from '@/services/volumes'
+import { listarMalotes } from '@/services/malotes'
+import { getErrorMessage } from '@/lib/pocketbase/errors'
+import { IdentificacaoVolume } from '@/components/IdentificacaoVolume'
+import type { Malote } from '@/types/database'
+
+const dataHoje = () => new Date().toISOString().slice(0, 10)
+
+const volumeSchema = z
+  .object({
+    tipo: z.enum(['envelope_banco', 'malote_lacre']),
+    numero_envelope: z.string().optional(),
+    malote: z.string().optional(),
+    lacre: z.string().optional(),
+    lacre_confirma: z.string().optional(),
+    valor: z
+      .string()
+      .min(1, 'Informe o valor.')
+      .refine((v) => {
+        const num = parseFloat(v.replace(/\./g, '').replace(',', '.'))
+        return !isNaN(num) && num > 0
+      }, 'O valor deve ser maior que R$ 0,00.'),
+    documentos: z.string().optional(),
+    foto: z.instanceof(File, { message: 'A foto do volume fechado é obrigatória.' }),
+    observacao: z.string().optional(),
+  })
+  .superRefine((dados, ctx) => {
+    if (dados.tipo === 'envelope_banco' && !dados.numero_envelope?.trim()) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['numero_envelope'],
+        message: 'Informe o número impresso do envelope.',
+      })
+    }
+    if (dados.tipo === 'malote_lacre') {
+      if (!dados.malote) {
+        ctx.addIssue({ code: 'custom', path: ['malote'], message: 'Selecione o malote.' })
+      }
+      if (!dados.lacre?.trim()) {
+        ctx.addIssue({ code: 'custom', path: ['lacre'], message: 'Informe o número do lacre.' })
+      } else if (dados.lacre.trim() !== dados.lacre_confirma?.trim()) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['lacre_confirma'],
+          message: 'Os números de lacre não conferem.',
+        })
+      }
+    }
+  })
+
+type VolumeForm = z.infer<typeof volumeSchema>
+
+interface LinhaVolume {
+  id: string
+  tipo: 'envelope_banco' | 'malote_lacre'
+  numero_envelope?: string
+  malote?: string
+  maloteCodigo?: string
+  lacre?: string
+  valor: number
+  documentos?: string
+  foto: File
+  observacao?: string
+}
+
+const valoresIniciais: VolumeForm = {
+  tipo: 'envelope_banco',
+  numero_envelope: '',
+  malote: '',
+  lacre: '',
+  lacre_confirma: '',
+  valor: '',
+  documentos: '',
+  foto: undefined as unknown as File,
+  observacao: '',
+}
+
+export default function FechamentoNovo() {
+  const { user } = useAuth()
+  const { toast } = useToast()
+  const navigate = useNavigate()
+
+  const [dataMovimento, setDataMovimento] = useState(dataHoje)
+  const [volumes, setVolumes] = useState<LinhaVolume[]>([])
+  const [sheetAberto, setSheetAberto] = useState(false)
+  const [salvando, setSalvando] = useState(false)
+  const [errosApi, setErrosApi] = useState<Record<string, string>>({})
+
+  // Malotes disponíveis da loja do usuário
+  const [malotes, setMalotes] = useState<Malote[]>([])
+  const [carregandoMalotes, setCarregandoMalotes] = useState(false)
+  const lojaId = user?.loja || user?.expand?.loja?.id || ''
+
+  const form = useForm<VolumeForm>({
+    resolver: zodResolver(volumeSchema),
+    defaultValues: valoresIniciais,
+    mode: 'onSubmit',
+  })
+
+  const tipo = form.watch('tipo')
+
+  useEffect(() => {
+    if (!sheetAberto || !lojaId) return
+    setCarregandoMalotes(true)
+    listarMalotes('disponivel')
+      .then((todos) => setMalotes(todos.filter((m) => m.loja === lojaId)))
+      .catch(() => setMalotes([]))
+      .finally(() => setCarregandoMalotes(false))
+  }, [sheetAberto, lojaId])
+
+  const adicionarVolume = (dados: VolumeForm) => {
+    const num = parseFloat(dados.valor.replace(/\./g, '').replace(',', '.'))
+    const novo: LinhaVolume = {
+      id: `${Date.now()}`,
+      tipo: dados.tipo,
+      numero_envelope: dados.tipo === 'envelope_banco' ? dados.numero_envelope?.trim() : undefined,
+      malote: dados.tipo === 'malote_lacre' ? dados.malote : undefined,
+      maloteCodigo: malotes.find((m) => m.id === dados.malote)?.codigo,
+      lacre: dados.tipo === 'malote_lacre' ? dados.lacre?.trim() : undefined,
+      valor: num,
+      documentos: dados.documentos?.trim() || undefined,
+      foto: dados.foto,
+      observacao: dados.observacao?.trim() || undefined,
+    }
+
+    // Duplicidades dentro do próprio fechamento (o backend valida as globais)
+    if (
+      novo.tipo === 'envelope_banco' &&
+      volumes.some((v) => v.numero_envelope === novo.numero_envelope)
+    ) {
+      form.setError('numero_envelope', {
+        message: 'Este número de envelope já foi adicionado neste fechamento.',
+      })
+      return
+    }
+    if (novo.tipo === 'malote_lacre' && volumes.some((v) => v.lacre === novo.lacre)) {
+      form.setError('lacre', { message: 'Este lacre já foi adicionado neste fechamento.' })
+      return
+    }
+    if (novo.tipo === 'malote_lacre' && volumes.some((v) => v.malote === novo.malote)) {
+      form.setError('malote', { message: 'Este malote já foi adicionado neste fechamento.' })
+      return
+    }
+
+    setVolumes((atuais) => [...atuais, novo])
+    form.reset(valoresIniciais)
+    toast({
+      title: 'Volume adicionado',
+      description: IdentificacaoVolume.resumo(novo),
+    })
+  }
+
+  const removerVolume = (id: string) => {
+    setVolumes((atuais) => atuais.filter((v) => v.id !== id))
+  }
+
+  const total = volumes.reduce((s, v) => s + v.valor, 0)
+
+  const salvarFechamentoHandler = async () => {
+    if (volumes.length === 0) {
+      toast({
+        title: 'Adicione ao menos um volume',
+        description: 'Use o botão "Adicionar volume" antes de salvar o fechamento.',
+        variant: 'destructive',
+      })
+      return
+    }
+    setSalvando(true)
+    setErrosApi({})
+    try {
+      const listaVolumes: VolumeInput[] = volumes.map((v) => ({
+        tipo: v.tipo,
+        numero_envelope: v.numero_envelope,
+        malote: v.malote,
+        lacre: v.lacre,
+        valor: v.valor,
+        documentos: v.documentos,
+        foto: v.foto,
+        observacao: v.observacao,
+      }))
+      await salvarFechamento({ data_movimento: dataMovimento, volumes: listaVolumes })
+      toast({
+        title: 'Fechamento salvo!',
+        description: `${volumes.length} volume(s) registrado(s) no valor total de ${formatarMoeda(total)}.`,
+      })
+      navigate('/meus-volumes')
+    } catch (err) {
+      const msg = getErrorMessage(err)
+      setErrosApi({ geral: msg })
+      toast({ title: 'Erro ao salvar fechamento', description: msg, variant: 'destructive' })
+    } finally {
+      setSalvando(false)
+    }
+  }
+
+  return (
+    <div className="space-y-5 animate-fade-in">
+      <div>
+        <h1 className="text-2xl font-bold text-[#173A5F]">Novo fechamento</h1>
+        <p className="text-sm text-[#5B6675] mt-0.5">
+          Registre os volumes fechados do dia e salve o fechamento.
+        </p>
+      </div>
+
+      <Card className="bg-white rounded-2xl border-slate-200/80 shadow-sm">
+        <CardContent className="p-4 sm:p-5 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="data_movimento" className="text-sm font-semibold text-[#1C2430]">
+                Data do movimento
+              </Label>
+              <Input
+                id="data_movimento"
+                type="date"
+                value={dataMovimento}
+                onChange={(e) => setDataMovimento(e.target.value)}
+                className="h-12 rounded-xl"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-sm font-semibold text-[#1C2430]">Loja</Label>
+              <div className="flex items-center gap-2 h-12 px-4 rounded-xl bg-slate-50 border border-slate-200 text-sm font-medium text-[#1C2430]">
+                <Landmark className="w-4 h-4 text-[#5B6675]" />
+                {user?.expand?.loja?.nome || 'Loja não vinculada'}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between rounded-xl bg-[#173A5F] text-white px-4 py-3">
+            <div className="flex items-center gap-2 text-sm font-semibold">
+              <Package className="w-4 h-4" />
+              {volumes.length} volume(s)
+            </div>
+            <div className="text-lg font-bold">{formatarMoeda(total)}</div>
+          </div>
+
+          {volumes.length > 0 ? (
+            <ul className="space-y-2">
+              {volumes.map((v) => (
+                <li
+                  key={v.id}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-[#1C2430] truncate">
+                      <IdentificacaoVolume texto volume={v} />
+                    </p>
+                    <p className="text-xs text-[#5B6675]">{formatarMoeda(v.valor)}</p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => removerVolume(v.id)}
+                    className="h-10 w-10 text-red-500 hover:bg-red-50 hover:text-red-600 shrink-0"
+                    aria-label="Remover volume"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-[#5B6675] text-center py-3">
+              Nenhum volume adicionado ainda.
+            </p>
+          )}
+
+          <Button
+            type="button"
+            onClick={() => setSheetAberto(true)}
+            className="w-full h-14 rounded-xl bg-[#173A5F] hover:bg-[#0F2A44] text-white font-semibold shadow-md press-pop"
+          >
+            <Plus className="w-5 h-5 mr-2" />
+            Adicionar volume
+          </Button>
+
+          <Button
+            type="button"
+            onClick={salvarFechamentoHandler}
+            disabled={salvando || volumes.length === 0}
+            className="w-full h-14 rounded-xl bg-[#E4572E] hover:bg-[#C74822] text-white font-semibold shadow-md press-pop disabled:opacity-50"
+          >
+            {salvando ? (
+              <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+            ) : (
+              <Save className="w-5 h-5 mr-2" />
+            )}
+            Salvar fechamento
+          </Button>
+        </CardContent>
+      </Card>
+
+      {/* Formulário de volume (sheet de baixo no mobile) */}
+      <Sheet open={sheetAberto} onOpenChange={setSheetAberto}>
+        <SheetContent side="bottom" className="h-[92vh] overflow-y-auto rounded-t-3xl">
+          <SheetHeader className="px-4 pt-4 pb-2 border-b border-slate-100">
+            <SheetTitle className="text-[#173A5F]">Adicionar volume</SheetTitle>
+          </SheetHeader>
+
+          <form onSubmit={form.handleSubmit(adicionarVolume)} className="p-4 space-y-4 pb-8">
+            {/* Passo 1: escolha do tipo */}
+            <div className="space-y-1.5">
+              <Label className="text-sm font-semibold text-[#1C2430]">Tipo do volume</Label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => form.setValue('tipo', 'envelope_banco', { shouldValidate: true })}
+                  className={cnBotaoTipo(tipo === 'envelope_banco')}
+                >
+                  <Landmark className="w-5 h-5 mb-1" />
+                  Envelope do banco
+                </button>
+                <button
+                  type="button"
+                  onClick={() => form.setValue('tipo', 'malote_lacre', { shouldValidate: true })}
+                  className={cnBotaoTipo(tipo === 'malote_lacre')}
+                >
+                  <Package className="w-5 h-5 mb-1" />
+                  Malote com lacre
+                </button>
+              </div>
+            </div>
+
+            {tipo === 'envelope_banco' && (
+              <div className="space-y-1.5">
+                <Label htmlFor="numero_envelope" className="text-sm font-semibold text-[#1C2430]">
+                  Número impresso do envelope *
+                </Label>
+                <Input
+                  id="numero_envelope"
+                  inputMode="numeric"
+                  placeholder="Ex.: 123456"
+                  className="h-12 rounded-xl"
+                  {...form.register('numero_envelope')}
+                />
+                {form.formState.errors.numero_envelope && (
+                  <p className="text-xs text-red-600">
+                    {form.formState.errors.numero_envelope.message}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {tipo === 'malote_lacre' && (
+              <>
+                <div className="space-y-1.5">
+                  <Label htmlFor="malote" className="text-sm font-semibold text-[#1C2430]">
+                    Malote (somente Disponíveis da loja) *
+                  </Label>
+                  {carregandoMalotes ? (
+                    <div className="flex items-center gap-2 h-12 px-4 rounded-xl bg-slate-50 border border-slate-200 text-sm text-[#5B6675]">
+                      <Loader2 className="w-4 h-4 animate-spin" /> Carregando malotes...
+                    </div>
+                  ) : (
+                    <select
+                      id="malote"
+                      className="h-12 w-full rounded-xl border border-input bg-background px-3 text-sm"
+                      {...form.register('malote')}
+                    >
+                      <option value="">Selecione um malote...</option>
+                      {malotes.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.codigo}
+                          {m.descricao ? ` — ${m.descricao}` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  {form.formState.errors.malote && (
+                    <p className="text-xs text-red-600">{form.formState.errors.malote.message}</p>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="lacre" className="text-sm font-semibold text-[#1C2430]">
+                    Número do lacre *
+                  </Label>
+                  <Input
+                    id="lacre"
+                    inputMode="numeric"
+                    placeholder="Ex.: 0186235"
+                    className="h-12 rounded-xl"
+                    {...form.register('lacre')}
+                  />
+                  {form.formState.errors.lacre && (
+                    <p className="text-xs text-red-600">{form.formState.errors.lacre.message}</p>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="lacre_confirma" className="text-sm font-semibold text-[#1C2430]">
+                    Digite o lacre novamente (confirmação) *
+                  </Label>
+                  <Input
+                    id="lacre_confirma"
+                    inputMode="numeric"
+                    placeholder="Repita o número do lacre"
+                    className="h-12 rounded-xl"
+                    {...form.register('lacre_confirma')}
+                  />
+                  {form.formState.errors.lacre_confirma && (
+                    <p className="text-xs text-red-600">
+                      {form.formState.errors.lacre_confirma.message}
+                    </p>
+                  )}
+                </div>
+              </>
+            )}
+
+            {/* Campos comuns */}
+            <div className="space-y-1.5">
+              <Label htmlFor="valor" className="text-sm font-semibold text-[#1C2430]">
+                Valor (R$) *
+              </Label>
+              <Input
+                id="valor"
+                inputMode="decimal"
+                placeholder="0,00"
+                className="h-12 rounded-xl"
+                {...form.register('valor')}
+              />
+              {form.formState.errors.valor && (
+                <p className="text-xs text-red-600">{form.formState.errors.valor.message}</p>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="documentos" className="text-sm font-semibold text-[#1C2430]">
+                Documentos (opcional)
+              </Label>
+              <Input
+                id="documentos"
+                placeholder="Ex.: cheques, notas, depósitos"
+                className="h-12 rounded-xl"
+                {...form.register('documentos')}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="foto" className="text-sm font-semibold text-[#1C2430]">
+                Foto do volume fechado *
+              </Label>
+              <input
+                id="foto"
+                type="file"
+                accept="image/*"
+                capture="environment"
+                className="h-12 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-[#173A5F] file:px-3 file:py-1.5 file:text-white file:text-xs file:font-semibold"
+                onChange={(e) => {
+                  const arquivo = e.target.files?.[0]
+                  if (arquivo) form.setValue('foto', arquivo, { shouldValidate: true })
+                }}
+              />
+              {form.formState.errors.foto && (
+                <p className="text-xs text-red-600">{String(form.formState.errors.foto.message)}</p>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="observacao" className="text-sm font-semibold text-[#1C2430]">
+                Observação (opcional)
+              </Label>
+              <Textarea
+                id="observacao"
+                rows={2}
+                placeholder="Alguma observação sobre o volume?"
+                className="rounded-xl"
+                {...form.register('observacao')}
+              />
+            </div>
+
+            <Button
+              type="submit"
+              className="w-full h-14 rounded-xl bg-[#173A5F] hover:bg-[#0F2A44] text-white font-semibold shadow-md press-pop"
+            >
+              <Plus className="w-5 h-5 mr-2" />
+              Adicionar volume ao fechamento
+            </Button>
+          </form>
+        </SheetContent>
+      </Sheet>
+    </div>
+  )
+}
+
+function cnBotaoTipo(ativo: boolean): string {
+  return [
+    'flex flex-col items-center justify-center rounded-xl border-2 h-20 text-sm font-semibold transition-all press-pop gap-1',
+    ativo
+      ? 'border-[#E4572E] bg-orange-50 text-[#E4572E]'
+      : 'border-slate-200 bg-white text-[#5B6675] hover:border-[#173A5F]/40',
+  ].join(' ')
+}

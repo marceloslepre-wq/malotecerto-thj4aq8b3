@@ -1,7 +1,18 @@
 import { useState, useEffect } from 'react'
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
-import { Home, Store, Users, Briefcase, User, LogOut, ShieldCheck, Building2 } from 'lucide-react'
+import {
+  Home,
+  Store,
+  Users,
+  Briefcase,
+  User,
+  LogOut,
+  ShieldCheck,
+  Building2,
+  PackagePlus,
+  Package,
+} from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { rotuloPapel } from '@/lib/formatters'
 import { Button } from '@/components/ui/button'
@@ -29,20 +40,31 @@ export default function Layout() {
   }
 
   const isDono = user.role === 'dono'
+  const isCaixa = user.role === 'caixa'
 
   // Itens de navegação de acordo com o papel
-  const navItems = isDono
+  const navItems: { path: string; label: string; icon: typeof Home }[] = isDono
     ? [
         { path: '/inicio', label: 'Início', icon: Home },
+        { path: '/fechamento-novo', label: 'Novo fechamento', icon: PackagePlus },
+        { path: '/meus-volumes', label: 'Meus volumes', icon: Package },
         { path: '/lojas', label: 'Lojas', icon: Store },
         { path: '/usuarios', label: 'Usuários', icon: Users },
         { path: '/malotes', label: 'Malotes', icon: Briefcase },
         { path: '/perfil', label: 'Perfil', icon: User },
       ]
-    : [
-        { path: '/inicio', label: 'Início', icon: Home },
-        { path: '/perfil', label: 'Perfil', icon: User },
-      ]
+    : isCaixa
+      ? [
+          { path: '/inicio', label: 'Início', icon: Home },
+          { path: '/fechamento-novo', label: 'Novo fechamento', icon: PackagePlus },
+          { path: '/meus-volumes', label: 'Meus volumes', icon: Package },
+          { path: '/perfil', label: 'Perfil', icon: User },
+        ]
+      : [
+          { path: '/inicio', label: 'Início', icon: Home },
+          { path: '/meus-volumes', label: 'Meus volumes', icon: Package },
+          { path: '/perfil', label: 'Perfil', icon: User },
+        ]
 
   return (
     <div className="min-h-screen bg-[#F4F2ED] flex flex-col md:flex-row text-[#1C2430]">

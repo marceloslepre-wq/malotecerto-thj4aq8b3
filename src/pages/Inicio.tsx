@@ -12,6 +12,8 @@ import {
   ShieldAlert,
   Sparkles,
   Info,
+  PackagePlus,
+  Package,
 } from 'lucide-react'
 import { rotuloPapel } from '@/lib/formatters'
 import { Button } from '@/components/ui/button'
@@ -83,6 +85,48 @@ export default function Inicio() {
           </p>
         </div>
       </div>
+
+      {/* Atalhos de volumes (Caixa e Dono) */}
+      {(isDono || user?.role === 'caixa') && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Button
+            onClick={() => navigate('/fechamento-novo')}
+            className="h-14 rounded-xl bg-[#E4572E] hover:bg-[#C74822] text-white font-semibold shadow-md justify-between px-5 press-pop"
+          >
+            <div className="flex items-center gap-3">
+              <PackagePlus className="w-5 h-5" />
+              <span>Novo fechamento</span>
+            </div>
+            <ArrowRight className="w-4 h-4 text-white/70" />
+          </Button>
+          <Button
+            onClick={() => navigate('/meus-volumes')}
+            className="h-14 rounded-xl bg-white hover:bg-slate-50 text-[#173A5F] border border-slate-200/90 font-semibold shadow-sm justify-between px-5 press-pop"
+          >
+            <div className="flex items-center gap-3">
+              <Package className="w-5 h-5" />
+              <span>Meus volumes</span>
+            </div>
+            <ArrowRight className="w-4 h-4 text-slate-400" />
+          </Button>
+        </div>
+      )}
+
+      {/* Atalho Meus volumes (Motorista e Financeiro) */}
+      {!isDono && user?.role !== 'caixa' && (
+        <div className="grid grid-cols-1 gap-3">
+          <Button
+            onClick={() => navigate('/meus-volumes')}
+            className="h-14 rounded-xl bg-white hover:bg-slate-50 text-[#173A5F] border border-slate-200/90 font-semibold shadow-sm justify-between px-5 press-pop"
+          >
+            <div className="flex items-center gap-3">
+              <Package className="w-5 h-5" />
+              <span>Meus volumes</span>
+            </div>
+            <ArrowRight className="w-4 h-4 text-slate-400" />
+          </Button>
+        </div>
+      )}
 
       {/* Visão do Dono */}
       {isDono ? (
