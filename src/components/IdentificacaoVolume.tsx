@@ -6,6 +6,11 @@ export interface VolumeIdentificavel {
   lacre?: string | null
   malote?: string | Record<string, unknown> | null
   maloteCodigo?: string | null
+  expand?: {
+    malote?: {
+      codigo?: string
+    }
+  } | null
 }
 
 interface Props {
@@ -23,7 +28,9 @@ export function IdentificacaoVolume({ volume, texto, className }: Props) {
   const maloteExpandido =
     volume.malote && typeof volume.malote === 'object'
       ? (volume.malote as { codigo?: string })
-      : null
+      : volume.expand?.malote && typeof volume.expand.malote === 'object'
+        ? (volume.expand.malote as { codigo?: string })
+        : null
   const codigoMalote = maloteExpandido?.codigo || volume.maloteCodigo || ''
 
   if (volume.tipo === 'envelope_banco') {
@@ -55,6 +62,9 @@ IdentificacaoVolume.resumo = (volume: VolumeIdentificavel): string => {
     volume.maloteCodigo ||
     (volume.malote && typeof volume.malote === 'object'
       ? (volume.malote as { codigo?: string }).codigo
+      : '') ||
+    (volume.expand?.malote && typeof volume.expand.malote === 'object'
+      ? (volume.expand.malote as { codigo?: string }).codigo
       : '') ||
     '—'
   return volume.lacre ? `Malote ${codigo} · Lacre ${volume.lacre}` : `Malote ${codigo}`

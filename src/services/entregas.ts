@@ -97,12 +97,11 @@ export async function buscarEntrega(id: string): Promise<Entrega> {
 }
 
 export async function listarItensDaEntrega(entregaId: string): Promise<EntregaVolume[]> {
-  return await pb.collection('entrega_volumes').getFullList<EntregaVolume>({
+  return pb.collection('entrega_volumes').getFullList<EntregaVolume>({
     filter: `entrega = "${entregaId}"`,
     expand: 'volume,volume.malote',
   })
 }
-
 export async function listarMeusVolumesEmEntrega(usuarioId: string): Promise<Volume[]> {
   return await pb.collection('volumes').getFullList<Volume>({
     filter: `responsavel_atual = "${usuarioId}" && situacao = "em_entrega"`,

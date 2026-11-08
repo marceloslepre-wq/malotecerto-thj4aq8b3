@@ -5,6 +5,44 @@
  * Retorna apenas o campo name (ou username), protegendo email, pin e dados sensíveis.
  */
 
+routerAdd('GET', '/backend/v1/usuarios-nomes', (e) => {
+  function jsonErro(status, mensagem) {
+    return e.json(status, {
+      code: status,
+      message: mensagem,
+      data: {},
+    })
+  }
+
+  try {
+    const authUser = e.auth
+    if (!authUser) {
+      return jsonErro(401, 'Usuário não autenticado.')
+    }
+
+    const idsParam = e.request.url.query().get('ids') || ''
+    const ids = idsParam ? idsParam.split(',') : []
+
+    const mapa = {}
+    for (let i = 0; i < ids.length; i++) {
+      const id = (ids[i] || '').toString().trim()
+      if (!id) continue
+      try {
+        const u = $app.findRecordById('users', id)
+        mapa[id] = u.getString('name') || u.getString('username') || 'Usuário'
+      } catch (_) {}
+    }
+
+    return e.json(200, {
+      ok: true,
+      nomes: mapa,
+    })
+  } catch (err) {
+    const msg = err && err.message ? err.message : 'Erro ao consultar nomes de usuários.'
+    return jsonErro(400, msg)
+  }
+})
+
 routerAdd('POST', '/backend/v1/usuarios-nomes', (e) => {
   function jsonErro(status, mensagem) {
     return e.json(status, {
@@ -25,14 +63,12 @@ routerAdd('POST', '/backend/v1/usuarios-nomes', (e) => {
 
     const mapa = {}
     for (let i = 0; i < ids.length; i++) {
-      const id = ids[i]
-      if (!id || typeof id !== 'string') continue
+      const id = (ids[i] || '').toString().trim()
+      if (!id) continue
       try {
         const u = $app.findRecordById('users', id)
         mapa[id] = u.getString('name') || u.getString('username') || 'Usuário'
-      } catch (_) {
-        // Usuário pode ter sido removido
-      }
+      } catch (_) {}
     }
 
     return e.json(200, {

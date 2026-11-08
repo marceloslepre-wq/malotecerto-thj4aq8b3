@@ -25,8 +25,11 @@ export async function buscarNomesUsuarios(ids: string[]): Promise<Record<string,
   if (faltantes.length > 0) {
     try {
       const resp = await pb.send<{ ok: boolean; nomes: Record<string, string> }>(
-        `/backend/v1/usuarios-nomes?ids=${encodeURIComponent(faltantes.join(','))}`,
-        { method: 'GET' },
+        '/backend/v1/usuarios-nomes',
+        {
+          method: 'POST',
+          body: JSON.stringify({ ids: faltantes }),
+        },
       )
       if (resp?.nomes) {
         for (const [id, nome] of Object.entries(resp.nomes)) {

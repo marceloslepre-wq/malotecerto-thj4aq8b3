@@ -1,0 +1,91 @@
+/**
+ * Endpoint customizado: POST /backend/v1/conferir-lacre
+ * Valida o lacre informado para um malote com tolerância a maiúsculas/minúsculas, espaços e hífens.
+ * Se inválido, grava a tentativa em lacre_tentativas para auditoria e retorna { ok: true, valido: false, mensagem: "Número do lacre não confere" }.
+ * Se válido, retorna { ok: true, valido: true }.
+ * Nunca falha em silêncio e nunca expõe o lacre esperado antes da confirmação.
+ */
+
+routerAdd('POST', '/backend/v1/conferir-lacre', (e) => {
+  function jsonErro(status, mensagem) {
+    return e.json(status, {
+      code: status,
+      message: mensagem,
+      data: {},
+    })
+  }
+
+  function normalizarLacre(val) {
+    return (val || '').toString().trim().toUpperCase().replace(/\s+/g, '')
+  }
+
+  function lacresBatem(a, b) {
+    const na = normalizarLacre(a)
+    const nb = normalizarLacre(b)
+    if (!na || !nb) return false
+    if (na === nb) return true
+    // tolerante a hífen opcional (ex: LC-987654 vs LC987654)
+    return na.replace(/-/g, '') === nb.replace(/-/g, '')
+  }
+
+  try {
+    const authUser = e.auth
+    if (!authUser) {
+      return jsonErro(401, 'Usuário não autenticado.')
+    }
+
+    const body = e.requestInfo().body || {}
+    const volumeId = (body.volume || '').toString().trim()
+    const entregaId = (body.entrega || '').toString().trim()
+    const digitado = (body.lacre || '').toString().trim()
+
+    if (!volumeId) {
+      return jsonErro(400, 'Volume não informado.')
+    }
+    if (!digitado) {
+      return jsonErro(400, 'Digite o número do lacre do malote.')
+    }
+
+    let volume
+    try {
+      volume = $app.findRecordById('volumes', volumeId)
+    } catch (_) {
+      return jsonErro(404, 'Volume não encontrado.')
+    }
+
+    const esperado = volume.getString('lacre')
+    const confere = lacresBatem(digitado, esperado)
+
+    if (!confere) {
+      // Registra a tentativa para auditoria
+      try {
+        const ltCol = $app.findCollectionByNameOrId('lacre_tentativas')
+        const rec = new Record(ltCol)
+        rec.set('volume', volumeId)
+        rec.set('tentado_por', authUser.id)
+        rec.set('lacre_digitado', digitado)
+        if (entregaId) {
+          rec.set('entrega', entregaId)
+        }
+        $app.save(rec)
+      } catch (_) {
+        // Falha no registro não interrompe resposta
+      }
+
+      return e.json(200, {
+        ok: true,
+        valido: false,
+        mensagem: 'Número do lacre não confere',
+      })
+    }
+
+    return e.json(200, {
+      ok: true,
+      valido: true,
+      mensagem: 'Lacre conferido com sucesso.',
+    })
+  } catch (err) {
+    const msg = err && err.message ? err.message : 'Erro ao conferir lacre.'
+    return jsonErro(400, msg)
+  }
+})

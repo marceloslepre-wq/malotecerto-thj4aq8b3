@@ -132,6 +132,17 @@ routerAdd('POST', '/backend/v1/entregas/{id}/confirmar', (e) => {
         const isMalote = volume.getString('tipo') === 'malote_lacre'
         const lacreEsperado = volume.getString('lacre')
 
+        function normalizarLacre(val) {
+          return (val || '').toString().trim().toUpperCase().replace(/\s+/g, '')
+        }
+        function lacresBatem(a, b) {
+          const na = normalizarLacre(a)
+          const nb = normalizarLacre(b)
+          if (!na || !nb) return false
+          if (na === nb) return true
+          return na.replace(/-/g, '') === nb.replace(/-/g, '')
+        }
+
         if (resultado === 'recebido') {
           // Se for malote, confere lacre digitado
           if (isMalote) {
@@ -139,7 +150,7 @@ routerAdd('POST', '/backend/v1/entregas/{id}/confirmar', (e) => {
             if (!lacreDigitado) {
               throw new Error('Informe o número do lacre para todos os malotes recebidos.')
             }
-            if (lacreDigitado !== lacreEsperado) {
+            if (!lacresBatem(lacreDigitado, lacreEsperado)) {
               throw new Error('Número do lacre não confere com o malote físico.')
             }
             itemRegistro.set('lacre_digitado', lacreDigitado)

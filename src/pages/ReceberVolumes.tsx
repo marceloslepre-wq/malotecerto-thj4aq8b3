@@ -23,6 +23,7 @@ import {
   gravarTentativaLacre,
   OPCOES_RECUSA,
 } from '@/services/entregas'
+import pb from '@/lib/pocketbase/client'
 import { buscarNomesUsuarios } from '@/services/nomesUsuarios'
 import { getErrorMessage } from '@/lib/pocketbase/errors'
 import { IdentificacaoVolume } from '@/components/IdentificacaoVolume'
@@ -32,13 +33,13 @@ import type { Entrega, EntregaVolume, OpcaoRecusa } from '@/types/entregas'
 
 /** Estado de marcação de um volume na conferência. */
 interface MarcaItem {
-  resultado: 'recebido' | 'recusado'
+  resultado: 'recebido' | 'recusado' | ''
   lacre: string
   motivoOpcao: OpcaoRecusa | ''
   motivoTexto: string
 }
 
-const marcaVazia: MarcaItem = { resultado: 'recebido', lacre: '', motivoOpcao: '', motivoTexto: '' }
+const marcaVazia: MarcaItem = { resultado: '', lacre: '', motivoOpcao: '', motivoTexto: '' }
 
 export default function ReceberVolumes() {
   const { user } = useAuth()
@@ -119,7 +120,7 @@ export default function ReceberVolumes() {
     setErroLacre((atual) => ({ ...atual, [volumeId]: '' }))
   }
 
-  /** Tentativa de marcar "Recebi" — para envelope do banco, funciona com um toque; para malote, exige conferência do lacre. */
+  /** Tentativa de marcar "Recebi" — para envelope do banco, funciona com um toque; para malote, confere via endpoint backend tolerante a espaços/maiúsculas. */
   const marcarRecebido = async (volume: Volume) => {
     if (volume.tipo !== 'malote_lacre') {
       setMarca(volume.id, { resultado: 'recebido' })
@@ -130,21 +131,44 @@ export default function ReceberVolumes() {
       setErroLacre((atual) => ({ ...atual, [volume.id]: 'Digite o número do lacre do malote.' }))
       return
     }
-    if (digitado !== (volume.lacre || '')) {
-      setErroLacre((atual) => ({ ...atual, [volume.id]: 'Número do lacre não confere' }))
-      try {
-        await gravarTentativaLacre({
-          volume: volume.id,
-          entrega: entregaAberta?.id,
-          lacre_digitado: digitado,
-        })
-      } catch {
-        /* registro da tentativa é secundário — não interrompe a conferência */
+
+    try {
+      const resp = await pb.send<{ ok: boolean; valido: boolean; mensagem?: string }>(
+        '/backend/v1/conferir-lacre',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            volume: volume.id,
+            entrega: entregaAberta?.id,
+            lacre: digitado,
+          }),
+        },
+      )
+
+      if (!resp.valido) {
+        setErroLacre((atual) => ({
+          ...atual,
+          [volume.id]: resp.mensagem || 'Número do lacre não confere',
+        }))
+        return
       }
-      return
+
+      setErroLacre((atual) => ({ ...atual, [volume.id]: '' }))
+      setMarca(volume.id, { resultado: 'recebido' })
+    } catch (err) {
+      // Fallback seguro usando normalização caso o endpoint falhe
+      const normalizar = (s: string) => (s || '').toUpperCase().replace(/\s+/g, '')
+      const digNorm = normalizar(digitado).replace(/-/g, '')
+      const espNorm = normalizar(volume.lacre || '').replace(/-/g, '')
+
+      if (digNorm && espNorm && digNorm === espNorm) {
+        setErroLacre((atual) => ({ ...atual, [volume.id]: '' }))
+        setMarca(volume.id, { resultado: 'recebido' })
+      } else {
+        const msg = getErrorMessage(err) || 'Número do lacre não confere'
+        setErroLacre((atual) => ({ ...atual, [volume.id]: msg }))
+      }
     }
-    setErroLacre((atual) => ({ ...atual, [volume.id]: '' }))
-    setMarca(volume.id, { resultado: 'recebido' })
   }
 
   const marcarRecusado = (volumeId: string) => {
@@ -175,7 +199,10 @@ export default function ReceberVolumes() {
     const novosErros: Record<string, string> = {}
     for (const item of itensDaAberta) {
       const m = marcas[item.volume]
-      if (!m) continue
+      if (!m || !m.resultado) {
+        valido = false
+        continue
+      }
       if (m.resultado === 'recusado') {
         if (!m.motivoOpcao) {
           novosErros[item.volume] = 'Escolha o motivo da recusa.'
@@ -202,15 +229,16 @@ export default function ReceberVolumes() {
   const itensConfirmacao = () =>
     itensDaAberta.map((item) => {
       const m = marcas[item.volume]
+      const res: 'recebido' | 'recusado' = m?.resultado === 'recusado' ? 'recusado' : 'recebido'
       return {
         volume: item.volume,
-        resultado: m.resultado,
-        motivo_opcao: m.resultado === 'recusado' ? m.motivoOpcao : undefined,
+        resultado: res,
+        motivo_opcao: res === 'recusado' && m?.motivoOpcao ? m.motivoOpcao : undefined,
         motivo_texto:
-          m.resultado === 'recusado' && m.motivoOpcao === 'outro'
+          res === 'recusado' && m?.motivoOpcao === 'outro' && m?.motivoTexto
             ? m.motivoTexto.trim()
             : undefined,
-        lacre_digitado: m.resultado === 'recebido' ? m.lacre.trim() : undefined,
+        lacre_digitado: res === 'recebido' && m?.lacre ? m.lacre.trim() : undefined,
       }
     })
 
@@ -267,7 +295,11 @@ export default function ReceberVolumes() {
               .map((i) => i.expand?.volume)
               .filter((v): v is Volume => !!v)
             const total = volumesDaEntrega.reduce((s, v) => s + (v.valor || 0), 0)
-            const todosMarcados = itens.every((i) => !!marcas[i.volume])
+            const todosMarcados = itens.every(
+              (i) =>
+                marcas[i.volume]?.resultado === 'recebido' ||
+                marcas[i.volume]?.resultado === 'recusado',
+            )
             const qtdRecebidos = itens.filter(
               (i) => marcas[i.volume]?.resultado === 'recebido',
             ).length
@@ -357,7 +389,8 @@ export default function ReceberVolumes() {
                               </Label>
                               <Input
                                 id={`lacre-${item.volume}`}
-                                inputMode="numeric"
+                                inputMode="text"
+                                disabled={m.resultado === 'recebido'}
                                 placeholder="Confira o lacre gravado no malote"
                                 value={m.lacre}
                                 onChange={(e) => {
@@ -375,12 +408,22 @@ export default function ReceberVolumes() {
                             </div>
                           )}
 
-                          {/* Motivo da recusa */}
+                          {/* Motivo da recusa e exibição */}
                           {m.resultado === 'recusado' && (
-                            <div className="space-y-2 rounded-lg bg-red-50 p-2.5 border border-red-100">
-                              <Label className="text-xs font-semibold text-red-800">
-                                Motivo da recusa *
-                              </Label>
+                            <div className="space-y-2 rounded-lg bg-red-50 p-2.5 border border-red-200">
+                              <div className="flex items-center justify-between">
+                                <Label className="text-xs font-bold text-red-800">
+                                  Motivo da recusa *
+                                </Label>
+                                {m.motivoOpcao && (
+                                  <span className="text-xs font-medium text-red-700">
+                                    {OPCOES_RECUSA.find((o) => o.valor === m.motivoOpcao)?.rotulo}
+                                    {m.motivoOpcao === 'outro' && m.motivoTexto
+                                      ? ` (${m.motivoTexto})`
+                                      : ''}
+                                  </span>
+                                )}
+                              </div>
                               <div className="grid gap-1.5">
                                 {OPCOES_RECUSA.map((op) => (
                                   <button
@@ -390,7 +433,7 @@ export default function ReceberVolumes() {
                                     className={[
                                       'text-left text-sm rounded-lg border px-3 py-2.5 transition-all press-pop',
                                       m.motivoOpcao === op.valor
-                                        ? 'border-red-400 bg-white text-red-700 font-semibold'
+                                        ? 'border-red-500 bg-white text-red-700 font-bold shadow-sm'
                                         : 'border-slate-200 bg-white text-[#1C2430] hover:border-red-300',
                                     ].join(' ')}
                                   >
@@ -412,50 +455,72 @@ export default function ReceberVolumes() {
                             </div>
                           )}
 
-                          {/* Botões Recebi / Recusar */}
+                          {/* Botões Recebido / Recusado com Desfazer */}
                           <div className="grid grid-cols-2 gap-2">
-                            <Button
-                              type="button"
-                              disabled={m.resultado === 'recebido'}
-                              onClick={() => marcarRecebido(v)}
-                              className={[
-                                'h-12 rounded-xl font-bold text-sm',
-                                m.resultado === 'recebido'
-                                  ? 'bg-emerald-600 text-white'
-                                  : 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100',
-                              ].join(' ')}
-                            >
-                              {m.resultado === 'recebido' ? (
-                                <>
-                                  <CheckSquare className="w-4 h-4 mr-1.5" /> Recebi
-                                </>
-                              ) : (
-                                <>
-                                  <Square className="w-4 h-4 mr-1.5" /> Recebi
-                                </>
-                              )}
-                            </Button>
-                            <Button
-                              type="button"
-                              disabled={m.resultado === 'recusado'}
-                              onClick={() => marcarRecusado(item.volume)}
-                              className={[
-                                'h-12 rounded-xl font-bold text-sm',
-                                m.resultado === 'recusado'
-                                  ? 'bg-red-600 text-white'
-                                  : 'bg-red-50 text-red-700 border border-red-200 hover:bg-red-100',
-                              ].join(' ')}
-                            >
-                              {m.resultado === 'recusado' ? (
-                                <>
-                                  <Ban className="w-4 h-4 mr-1.5" /> Recusado
-                                </>
-                              ) : (
-                                <>
-                                  <Ban className="w-4 h-4 mr-1.5" /> Recusar
-                                </>
-                              )}
-                            </Button>
+                            {m.resultado === 'recebido' ? (
+                              <div className="flex gap-1.5 col-span-2 sm:col-span-1">
+                                <Button
+                                  type="button"
+                                  disabled
+                                  className="flex-1 h-12 rounded-xl font-bold text-sm bg-emerald-600 text-white cursor-default opacity-100 shadow-sm hover:bg-emerald-600"
+                                >
+                                  <CheckSquare className="w-4 h-4 mr-1.5 text-white" /> ✓ Recebido
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  onClick={() => setMarca(item.volume, { resultado: '' })}
+                                  className="h-12 px-3 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 border-slate-300 hover:bg-slate-100"
+                                  title="Desfazer marcação"
+                                >
+                                  Desfazer
+                                </Button>
+                              </div>
+                            ) : (
+                              <Button
+                                type="button"
+                                onClick={() => marcarRecebido(v)}
+                                className="h-12 rounded-xl font-bold text-sm bg-emerald-50 text-emerald-700 border border-emerald-300 hover:bg-emerald-100 transition-colors"
+                              >
+                                <Square className="w-4 h-4 mr-1.5" /> Recebi
+                              </Button>
+                            )}
+
+                            {m.resultado === 'recusado' ? (
+                              <div className="flex gap-1.5 col-span-2 sm:col-span-1">
+                                <Button
+                                  type="button"
+                                  disabled
+                                  className="flex-1 h-12 rounded-xl font-bold text-sm bg-red-600 text-white cursor-default opacity-100 shadow-sm hover:bg-red-600"
+                                >
+                                  <Ban className="w-4 h-4 mr-1.5 text-white" /> ✗ Recusado
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  onClick={() =>
+                                    setMarca(item.volume, {
+                                      resultado: '',
+                                      motivoOpcao: '',
+                                      motivoTexto: '',
+                                    })
+                                  }
+                                  className="h-12 px-3 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 border-slate-300 hover:bg-slate-100"
+                                  title="Desfazer recusa"
+                                >
+                                  Desfazer
+                                </Button>
+                              </div>
+                            ) : (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => marcarRecusado(item.volume)}
+                                className="h-12 rounded-xl font-bold text-sm border-slate-200 text-[#1C2430] hover:bg-red-50 hover:text-red-700 hover:border-red-300 transition-colors"
+                              >
+                                <Ban className="w-4 h-4 mr-1.5 text-red-500" /> Recusar
+                              </Button>
+                            )}
                           </div>
                         </div>
                       )
