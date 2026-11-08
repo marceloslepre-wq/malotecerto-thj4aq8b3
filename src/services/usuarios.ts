@@ -33,7 +33,7 @@ export async function criarUsuario(dados: CriarUsuarioInput): Promise<UserRecord
   const email = isEmail
     ? dados.login.trim().toLowerCase()
     : `${dados.login.trim().toLowerCase()}@controle.internal`
-  const username = dados.login.trim().toLowerCase()
+  const username = isEmail ? dados.login.trim().toLowerCase() : dados.login.trim().toLowerCase()
 
   const payload: Record<string, unknown> = {
     name: dados.name.trim(),
@@ -42,7 +42,9 @@ export async function criarUsuario(dados: CriarUsuarioInput): Promise<UserRecord
     role: dados.role,
     pin: dados.pin.trim(),
     ativo: dados.ativo !== undefined ? dados.ativo : true,
-    emailVisibility: false,
+    // E-mail visível desde a criação: sem isso o frontend não lê o e-mail
+    // de volta e a edição (diff de campos) nunca atualiza o login.
+    emailVisibility: true,
   }
 
   if (dados.password) {
@@ -83,25 +85,26 @@ function montarEmailEUsername(login: string): { email: string; username: string 
   }
 }
 
-// Retorna somente os campos que REALMENTE mudaram em relação ao registro atual.
-// Enviar campos iguais dispara validações indevidas no PocketBase (ex.: exigir
-// oldPassword por conta do e-mail reenviado, ou conflito de unique).
-function montarPayloadEdicao(
-  atual: UserRecord,
-  dados: AtualizarUsuarioInput,
-): Record<string, unknown> {
+// Monta o payload de edição. Diferente da leitura (que respeita o diff), a
+// gravação SOBRESCREVE os campos que o gestor informou na tela — comparar
+// com o registro lido falhava quando o e-mail vinha oculto do banco
+// (emailVisibility=false) e o PocketBase concluía que nada tinha mudado.
+// A tela sempre envia name/login/role/pin completos; senha só quando digitada.
+function montarPayloadEdicao(dados: AtualizarUsuarioInput): Record<string, unknown> {
   const payload: Record<string, unknown> = {}
 
-  if (dados.name !== undefined && dados.name.trim() !== (atual.name || '')) {
+  if (dados.name !== undefined && dados.name.trim()) {
     payload.name = dados.name.trim()
   }
 
   const novosLogin = dados.login !== undefined ? montarEmailEUsername(dados.login) : null
-  const emailAtual = (atual.email || '').toLowerCase()
-  const usernameAtual = (atual.username || '').toLowerCase()
-  if (novosLogin && (novosLogin.email !== emailAtual || novosLogin.username !== usernameAtual)) {
+  if (novosLogin) {
     payload.email = novosLogin.email
     payload.username = novosLogin.username
+  }
+  // Nunca enviar username vazio/inválido: ou vai preenchido (acima) ou não vai.
+  if (dados.login !== undefined && !dados.login.trim()) {
+    delete payload.username
   }
 
   // Senha só vai quando uma nova foi efetivamente digitada. Com o manageRule
@@ -113,20 +116,18 @@ function montarPayloadEdicao(
   }
 
   const lojaNormalizada = dados.role === 'caixa' ? dados.loja || '' : ''
-  if (dados.role !== undefined && dados.role !== atual.role) {
+  if (dados.role !== undefined) {
     payload.role = dados.role
-  }
-  if (dados.loja !== undefined || dados.role !== undefined) {
-    if (lojaNormalizada !== (atual.loja || '')) {
-      payload.loja = lojaNormalizada
-    }
+    payload.loja = lojaNormalizada
+  } else if (dados.loja !== undefined) {
+    payload.loja = dados.loja
   }
 
-  if (dados.pin !== undefined && dados.pin.trim() !== (atual.pin || '')) {
+  if (dados.pin !== undefined && dados.pin.trim()) {
     payload.pin = dados.pin.trim()
   }
 
-  if (dados.ativo !== undefined && dados.ativo !== atual.ativo) {
+  if (dados.ativo !== undefined) {
     payload.ativo = dados.ativo
   }
 
@@ -137,11 +138,9 @@ export async function atualizarUsuario(
   id: string,
   dados: AtualizarUsuarioInput,
 ): Promise<UserRecord> {
-  // Busca o estado atual para comparar e enviar apenas o que mudou.
-  const atual = await pb.collection('users').getOne<UserRecord>(id)
-  const payload = montarPayloadEdicao(atual, dados)
+  const payload = montarPayloadEdicao(dados)
   if (Object.keys(payload).length === 0) {
-    return atual
+    return await pb.collection('users').getOne<UserRecord>(id, { expand: 'loja' })
   }
   return await pb.collection('users').update<UserRecord>(id, payload)
 }
