@@ -1,5 +1,6 @@
 import pb from '@/lib/pocketbase/client'
 import type { Fechamento, Volume } from '@/types/database'
+import { redimensionarFotoVolume } from '@/lib/imageUtils'
 
 export interface VolumeInput {
   tipo: 'envelope_banco' | 'malote_lacre'
@@ -40,24 +41,44 @@ export async function salvarFechamento(dados: SalvarFechamentoInput): Promise<Fe
 
   const fechamento = await pb.collection('fechamentos').create<Fechamento>(payload)
 
-  for (const v of dados.volumes) {
-    const form = new FormData()
-    form.append('fechamento', fechamento.id)
-    form.append('tipo', v.tipo)
-    if (v.tipo === 'envelope_banco') {
-      form.append('numero_envelope', (v.numero_envelope || '').trim())
-    } else {
-      form.append('malote', v.malote || '')
-      form.append('lacre', (v.lacre || '').trim())
+  try {
+    for (const v of dados.volumes) {
+      // Garante que foto vai no FormData como arquivo (File/Blob), reduzida para max 1600px 80% JPEG
+      let fotoArquivo = v.foto
+      if (fotoArquivo && typeof fotoArquivo === 'object' && 'size' in fotoArquivo) {
+        if (fotoArquivo instanceof File) {
+          fotoArquivo = await redimensionarFotoVolume(fotoArquivo, 1600, 0.8)
+        }
+      } else {
+        throw new Error('A foto do volume fechado é obrigatória e deve ser um arquivo válido.')
+      }
+
+      const form = new FormData()
+      form.append('fechamento', fechamento.id)
+      form.append('tipo', v.tipo)
+      if (v.tipo === 'envelope_banco') {
+        form.append('numero_envelope', (v.numero_envelope || '').trim())
+      } else {
+        form.append('malote', v.malote || '')
+        form.append('lacre', (v.lacre || '').trim())
+      }
+      form.append('valor', String(v.valor))
+      if (v.documentos) form.append('documentos', v.documentos)
+      form.append('foto', fotoArquivo)
+      if (v.observacao) form.append('observacao', v.observacao)
+      form.append('situacao', 'na_loja')
+      form.append('responsavel_atual', usuarioId)
+      form.append('criado_por', usuarioId)
+      await pb.collection('volumes').create<Volume>(form)
     }
-    form.append('valor', String(v.valor))
-    if (v.documentos) form.append('documentos', v.documentos)
-    form.append('foto', v.foto)
-    if (v.observacao) form.append('observacao', v.observacao)
-    form.append('situacao', 'na_loja')
-    form.append('responsavel_atual', usuarioId)
-    form.append('criado_por', usuarioId)
-    await pb.collection('volumes').create<Volume>(form)
+  } catch (err) {
+    // Se algum volume falhar, não deixa o fechamento salvo sem volumes (rollback do fechamento vazio)
+    try {
+      await pb.collection('fechamentos').delete(fechamento.id)
+    } catch (_) {
+      // Ignora erro ao tentar apagar se já não existir
+    }
+    throw err
   }
 
   return fechamento

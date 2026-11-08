@@ -1,7 +1,6 @@
 onRecordCreate((e) => {
   const tipo = e.record.getString('tipo')
   const valor = e.record.getFloat('valor')
-  const foto = e.record.getString('foto')
   const numeroEnvelope = e.record.getString('numero_envelope')
   const lacre = e.record.getString('lacre')
   const maloteId = e.record.getString('malote')
@@ -16,9 +15,6 @@ onRecordCreate((e) => {
   }
   if (valor <= 0) {
     throw new BadRequestError('O valor do volume deve ser maior que R$ 0,00.')
-  }
-  if (!foto) {
-    throw new BadRequestError('A foto do volume fechado é obrigatória.')
   }
 
   if (tipo === 'envelope_banco') {

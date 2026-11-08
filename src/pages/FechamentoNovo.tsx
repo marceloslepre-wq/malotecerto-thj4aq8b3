@@ -1,10 +1,11 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
-import { Plus, Trash2, Save, Loader2, Landmark, Package, X } from 'lucide-react'
+import pb from '@/lib/pocketbase/client'
+import { Plus, Trash2, Save, Loader2, Landmark, Package, Image as ImageIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -17,7 +18,7 @@ import { salvarFechamento, type VolumeInput } from '@/services/volumes'
 import { listarMalotes } from '@/services/malotes'
 import { getErrorMessage } from '@/lib/pocketbase/errors'
 import { IdentificacaoVolume } from '@/components/IdentificacaoVolume'
-import type { Malote } from '@/types/database'
+import type { Malote, Loja, UserRecord } from '@/types/database'
 
 const dataHoje = () => new Date().toISOString().slice(0, 10)
 
@@ -78,6 +79,38 @@ interface LinhaVolume {
   observacao?: string
 }
 
+function MiniaturaVolume({ foto }: { foto: File }) {
+  const url = useMemo(() => {
+    try {
+      return URL.createObjectURL(foto)
+    } catch (_) {
+      return ''
+    }
+  }, [foto])
+
+  useEffect(() => {
+    return () => {
+      if (url) URL.revokeObjectURL(url)
+    }
+  }, [url])
+
+  if (!url) {
+    return (
+      <div className="w-12 h-12 rounded-lg bg-slate-100 flex items-center justify-center shrink-0 border border-slate-200">
+        <ImageIcon className="w-5 h-5 text-slate-400" />
+      </div>
+    )
+  }
+
+  return (
+    <img
+      src={url}
+      alt="Miniatura do volume"
+      className="w-12 h-12 rounded-lg object-cover shrink-0 border border-slate-200 bg-slate-50"
+    />
+  )
+}
+
 const valoresIniciais: VolumeForm = {
   tipo: 'envelope_banco',
   numero_envelope: '',
@@ -91,7 +124,7 @@ const valoresIniciais: VolumeForm = {
 }
 
 export default function FechamentoNovo() {
-  const { user } = useAuth()
+  const { user, refreshUser } = useAuth()
   const { toast } = useToast()
   const navigate = useNavigate()
 
@@ -99,12 +132,71 @@ export default function FechamentoNovo() {
   const [volumes, setVolumes] = useState<LinhaVolume[]>([])
   const [sheetAberto, setSheetAberto] = useState(false)
   const [salvando, setSalvando] = useState(false)
-  const [errosApi, setErrosApi] = useState<Record<string, string>>({})
+  const [, setErrosApi] = useState<Record<string, string>>({})
+
+  // Dados da loja do usuário carregados direto do banco
+  const [lojaDoUsuario, setLojaDoUsuario] = useState<Loja | null>(user?.expand?.loja || null)
+  const [carregandoLoja, setCarregandoLoja] = useState<boolean>(true)
 
   // Malotes disponíveis da loja do usuário
   const [malotes, setMalotes] = useState<Malote[]>([])
   const [carregandoMalotes, setCarregandoMalotes] = useState(false)
-  const lojaId = user?.loja || user?.expand?.loja?.id || ''
+  const [previewFotoSheet, setPreviewFotoSheet] = useState<string | null>(null)
+
+  // Ao abrir a tela, busca o usuário logado direto no banco com expand da loja
+  useEffect(() => {
+    let ativo = true
+    const carregarUsuarioELoja = async () => {
+      setCarregandoLoja(true)
+      try {
+        const id = pb.authStore.record?.id
+        if (!id) {
+          if (ativo) {
+            setLojaDoUsuario(null)
+            setCarregandoLoja(false)
+          }
+          return
+        }
+
+        // Tenta buscar o usuário fresco direto na coleção users com expand loja
+        const usuarioFresco = await pb
+          .collection('users')
+          .getOne<UserRecord>(id, { expand: 'loja' })
+        if (!ativo) return
+
+        if (usuarioFresco?.expand?.loja) {
+          setLojaDoUsuario(usuarioFresco.expand.loja)
+        } else if (usuarioFresco?.loja) {
+          // Se tiver o ID da loja mas não veio expandida, busca a loja
+          try {
+            const lojaObj = await pb.collection('lojas').getOne<Loja>(usuarioFresco.loja)
+            if (ativo) setLojaDoUsuario(lojaObj)
+          } catch (_) {
+            if (ativo) setLojaDoUsuario(null)
+          }
+        } else {
+          setLojaDoUsuario(null)
+        }
+      } catch (_) {
+        // Fallback: tenta refreshUser do context ou estado atual
+        try {
+          await refreshUser()
+        } catch {
+          /* intentionally ignored */
+        }
+      } finally {
+        if (ativo) setCarregandoLoja(false)
+      }
+    }
+
+    carregarUsuarioELoja()
+    return () => {
+      ativo = false
+    }
+  }, [refreshUser])
+
+  const lojaId = lojaDoUsuario?.id || user?.loja || user?.expand?.loja?.id || ''
+  const lojaNome = lojaDoUsuario?.nome || user?.expand?.loja?.nome || ''
 
   const form = useForm<VolumeForm>({
     resolver: zodResolver(volumeSchema),
@@ -126,7 +218,7 @@ export default function FechamentoNovo() {
   const adicionarVolume = (dados: VolumeForm) => {
     const num = parseFloat(dados.valor.replace(/\./g, '').replace(',', '.'))
     const novo: LinhaVolume = {
-      id: `${Date.now()}`,
+      id: `${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
       tipo: dados.tipo,
       numero_envelope: dados.tipo === 'envelope_banco' ? dados.numero_envelope?.trim() : undefined,
       malote: dados.tipo === 'malote_lacre' ? dados.malote : undefined,
@@ -159,6 +251,8 @@ export default function FechamentoNovo() {
 
     setVolumes((atuais) => [...atuais, novo])
     form.reset(valoresIniciais)
+    setPreviewFotoSheet(null)
+    setSheetAberto(false)
     toast({
       title: 'Volume adicionado',
       description: IdentificacaoVolume.resumo(novo),
@@ -236,7 +330,13 @@ export default function FechamentoNovo() {
               <Label className="text-sm font-semibold text-[#1C2430]">Loja</Label>
               <div className="flex items-center gap-2 h-12 px-4 rounded-xl bg-slate-50 border border-slate-200 text-sm font-medium text-[#1C2430]">
                 <Landmark className="w-4 h-4 text-[#5B6675]" />
-                {user?.expand?.loja?.nome || 'Loja não vinculada'}
+                {carregandoLoja ? (
+                  <span className="flex items-center gap-1.5 text-[#5B6675]">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" /> Carregando loja...
+                  </span>
+                ) : (
+                  <span>{lojaNome || 'Loja não vinculada'}</span>
+                )}
               </div>
             </div>
           </div>
@@ -256,11 +356,14 @@ export default function FechamentoNovo() {
                   key={v.id}
                   className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5"
                 >
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-[#1C2430] truncate">
-                      <IdentificacaoVolume texto volume={v} />
-                    </p>
-                    <p className="text-xs text-[#5B6675]">{formatarMoeda(v.valor)}</p>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <MiniaturaVolume foto={v.foto} />
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-[#1C2430] truncate">
+                        <IdentificacaoVolume texto volume={v} />
+                      </p>
+                      <p className="text-xs text-[#5B6675]">{formatarMoeda(v.valor)}</p>
+                    </div>
                   </div>
                   <Button
                     type="button"
@@ -464,9 +567,31 @@ export default function FechamentoNovo() {
                 className="h-12 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-[#173A5F] file:px-3 file:py-1.5 file:text-white file:text-xs file:font-semibold"
                 onChange={(e) => {
                   const arquivo = e.target.files?.[0]
-                  if (arquivo) form.setValue('foto', arquivo, { shouldValidate: true })
+                  if (arquivo) {
+                    form.setValue('foto', arquivo, { shouldValidate: true })
+                    try {
+                      setPreviewFotoSheet(URL.createObjectURL(arquivo))
+                    } catch (_) {
+                      setPreviewFotoSheet(null)
+                    }
+                  } else {
+                    setPreviewFotoSheet(null)
+                  }
                 }}
               />
+              {previewFotoSheet && (
+                <div className="mt-2 flex items-center gap-3 p-2 bg-slate-50 border border-slate-200 rounded-xl">
+                  <img
+                    src={previewFotoSheet}
+                    alt="Pré-visualização"
+                    className="w-16 h-16 rounded-lg object-cover border border-slate-200"
+                  />
+                  <div className="text-xs text-slate-600">
+                    <p className="font-semibold text-slate-800">Foto selecionada</p>
+                    <p>Será reduzida para no máximo 1600 px antes do envio.</p>
+                  </div>
+                </div>
+              )}
               {form.formState.errors.foto && (
                 <p className="text-xs text-red-600">{String(form.formState.errors.foto.message)}</p>
               )}

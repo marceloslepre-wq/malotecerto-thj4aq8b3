@@ -25,7 +25,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const refreshUser = useCallback(async () => {
     try {
       if (pb.authStore.isValid && pb.authStore.record) {
-        const authData = await pb.collection('users').authRefresh<UserRecord>()
+        const authData = await pb.collection('users').authRefresh<UserRecord>({ expand: 'loja' })
         setUser(authData.record as unknown as UserRecord)
         setToken(authData.token)
       } else {
@@ -66,7 +66,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // pb.collection('users').authWithPassword aceita tanto username quanto email do auth collection!
       const authData = await pb
         .collection('users')
-        .authWithPassword<UserRecord>(cleanIdentity, password)
+        .authWithPassword<UserRecord>(cleanIdentity, password, { expand: 'loja' })
 
       // Checar ativo também do lado do cliente caso hook falhe
       if (authData.record && authData.record.ativo === false) {

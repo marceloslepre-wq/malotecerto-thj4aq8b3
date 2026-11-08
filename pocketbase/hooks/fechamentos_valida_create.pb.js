@@ -9,11 +9,20 @@ onRecordCreateRequest((e) => {
     throw new ForbiddenError('Apenas Caixa ou Gestor podem registrar fechamentos.')
   }
 
-  // A loja do fechamento é a loja do usuário ou a loja informada explicitamente
-  let lojaUsuario = auth.getString('loja')
-  if (!lojaUsuario && e.record.getString('loja')) {
+  // No backend, ao criar o fechamento, preencha a loja a partir do cadastro do usuário logado.
+  // Não confie no valor enviado pela tela. Para gestor/dono sem loja no cadastro, permite a loja informada.
+  let lojaUsuario = ''
+  try {
+    const userRec = $app.findRecordById('users', auth.id)
+    lojaUsuario = userRec.getString('loja')
+  } catch (_) {
+    lojaUsuario = auth.getString('loja')
+  }
+
+  if (!lojaUsuario && (role === 'gestor' || role === 'dono')) {
     lojaUsuario = e.record.getString('loja')
   }
+
   if (role === 'caixa' && !lojaUsuario) {
     throw new BadRequestError('Seu usuário não possui loja vinculada. Fale com o Gestor.')
   }
