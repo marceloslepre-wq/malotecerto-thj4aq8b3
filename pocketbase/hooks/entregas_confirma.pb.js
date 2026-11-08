@@ -230,6 +230,64 @@ routerAdd('POST', '/backend/v1/entregas/{id}/confirmar', (e) => {
       entrega.set('situacao', 'confirmada')
       entrega.set('confirmado_em', agora)
       txApp.save(entrega)
+
+      // Registra no histórico permanente: confirmação e eventuais recusas
+      try {
+        const histCol = txApp.findCollectionByNameOrId('historico')
+        const volumesRecebidosIds = []
+        const volumesRecusadosIds = []
+
+        for (let i = 0; i < itensBanco.length; i++) {
+          const vId = itensBanco[i].getString('volume')
+          const dp = mapaPayload[vId] || {}
+          if (dp.resultado === 'recusado') {
+            volumesRecusadosIds.push(vId)
+            // Registro individual de recusa
+            try {
+              const hRecusa = new Record(histCol)
+              hRecusa.set('usuario', authUser.id)
+              hRecusa.set('acao', 'recusa_volume')
+              hRecusa.set('entrega_numero', entrega.getInt('numero'))
+              hRecusa.set('volumes_ids', vId)
+              const volRecusado = txApp.findRecordById('volumes', vId)
+              if (volRecusado.getString('tipo') === 'malote_lacre') {
+                hRecusa.set('malote', volRecusado.getString('malote'))
+                hRecusa.set('lacre', volRecusado.getString('lacre'))
+              }
+              const opt = (dp.motivo_opcao || '').toString()
+              const txt = (dp.motivo_texto || '').toString()
+              hRecusa.set(
+                'detalhes',
+                'Volume recusado na Entrega nº ' +
+                  entrega.getInt('numero') +
+                  '. Motivo: ' +
+                  opt +
+                  (txt ? ' (' + txt + ')' : ''),
+              )
+              txApp.save(hRecusa)
+            } catch (_) {}
+          } else {
+            volumesRecebidosIds.push(vId)
+          }
+        }
+
+        // Registro de confirmação da entrega
+        const histConfirma = new Record(histCol)
+        histConfirma.set('usuario', authUser.id)
+        histConfirma.set('acao', 'confirmacao_entrega')
+        histConfirma.set('entrega_numero', entrega.getInt('numero'))
+        histConfirma.set('volumes_ids', volumesRecebidosIds.join(','))
+        histConfirma.set(
+          'detalhes',
+          'Entrega nº ' +
+            entrega.getInt('numero') +
+            ' confirmada com PIN pelo recebedor. Recebidos: ' +
+            volumesRecebidosIds.length +
+            ', Recusados: ' +
+            volumesRecusadosIds.length,
+        )
+        txApp.save(histConfirma)
+      } catch (_) {}
     })
 
     return e.json(200, {

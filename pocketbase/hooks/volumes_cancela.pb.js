@@ -47,14 +47,11 @@ routerAdd('POST', '/backend/v1/volumes/{id}/cancelar', (e) => {
     }
 
     const userRole = authUser.getString('role')
-    const responsavelAtual = volume.getString('responsavel_atual')
     const criadoPor = volume.getString('criado_por')
 
-    const podeCancelar =
-      userRole === 'gestor' || responsavelAtual === authUser.id || criadoPor === authUser.id
-
-    if (!podeCancelar) {
-      return jsonErro(403, 'Você não tem permissão para cancelar este volume.')
+    // O cancelamento só pode existir para a Caixa que cadastrou e só enquanto o volume estiver "Na loja"
+    if (userRole !== 'caixa' || criadoPor !== authUser.id) {
+      return jsonErro(403, 'Apenas a Caixa que cadastrou este volume pode cancelá-lo.')
     }
 
     const body = e.requestInfo().body || {}
@@ -85,6 +82,20 @@ routerAdd('POST', '/backend/v1/volumes/{id}/cancelar', (e) => {
       } catch (_) {}
 
       txApp.save(volume)
+
+      // Registra no histórico permanente
+      try {
+        const histCol = txApp.findCollectionByNameOrId('historico')
+        const hist = new Record(histCol)
+        hist.set('usuario', authUser.id)
+        hist.set('acao', 'cancelamento_volume')
+        hist.set('volumes_ids', volume.id)
+        if (maloteId) hist.set('malote', maloteId)
+        const lacre = volume.getString('lacre')
+        if (lacre) hist.set('lacre', lacre)
+        hist.set('detalhes', 'Volume cancelado pela Caixa. Motivo: ' + motivo)
+        txApp.save(hist)
+      } catch (_) {}
     })
 
     return e.json(200, {

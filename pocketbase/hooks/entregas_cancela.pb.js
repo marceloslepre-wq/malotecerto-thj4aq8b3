@@ -69,9 +69,11 @@ routerAdd('POST', '/backend/v1/entregas/{id}/cancelar', (e) => {
     }
 
     $app.runInTransaction((txApp) => {
+      const volsIdsArray = []
       for (let i = 0; i < itens.length; i++) {
         const item = itens[i]
         const volumeId = item.getString('volume')
+        volsIdsArray.push(volumeId)
         try {
           const volume = txApp.findRecordById('volumes', volumeId)
           volume.set('situacao', situacaoRestaurada)
@@ -85,6 +87,23 @@ routerAdd('POST', '/backend/v1/entregas/{id}/cancelar', (e) => {
 
       entrega.set('situacao', 'cancelada')
       txApp.save(entrega)
+
+      // Registra no histórico permanente
+      try {
+        const histCol = txApp.findCollectionByNameOrId('historico')
+        const hist = new Record(histCol)
+        hist.set('usuario', authUser.id)
+        hist.set('acao', 'cancelamento_entrega')
+        hist.set('entrega_numero', entrega.getInt('numero'))
+        hist.set('volumes_ids', volsIdsArray.join(','))
+        hist.set(
+          'detalhes',
+          'Entrega nº ' +
+            entrega.getInt('numero') +
+            ' cancelada pelo remetente. Volumes restaurados para a custódia do remetente.',
+        )
+        txApp.save(hist)
+      } catch (_) {}
     })
 
     return e.json(200, {

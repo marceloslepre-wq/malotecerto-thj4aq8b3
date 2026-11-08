@@ -158,8 +158,17 @@ routerAdd('POST', '/backend/v1/entregas', (e) => {
       entregaCriadaId = entrega.id
 
       const evCol = txApp.findCollectionByNameOrId('entrega_volumes')
+      const volsIdsArray = []
+      let maloteIdHist = ''
+      let lacreHist = ''
+
       for (let i = 0; i < volumesCarregados.length; i++) {
         const vol = volumesCarregados[i]
+        volsIdsArray.push(vol.id)
+        if (vol.getString('tipo') === 'malote_lacre') {
+          if (!maloteIdHist) maloteIdHist = vol.getString('malote')
+          if (!lacreHist) lacreHist = vol.getString('lacre')
+        }
 
         const item = new Record(evCol)
         item.set('entrega', entrega.id)
@@ -173,6 +182,31 @@ routerAdd('POST', '/backend/v1/entregas', (e) => {
         } catch (_) {}
         txApp.save(vol)
       }
+
+      // Registra no histórico permanente
+      try {
+        const histCol = txApp.findCollectionByNameOrId('historico')
+        const hist = new Record(histCol)
+        hist.set('usuario', authUser.id)
+        hist.set('acao', 'envio_entrega')
+        hist.set('entrega_numero', proximoNumero)
+        hist.set('volumes_ids', volsIdsArray.join(','))
+        if (maloteIdHist) hist.set('malote', maloteIdHist)
+        if (lacreHist) hist.set('lacre', lacreHist)
+        hist.set(
+          'detalhes',
+          'Entrega nº ' +
+            proximoNumero +
+            ' enviada para ' +
+            recebedor.getString('name') +
+            ' (' +
+            proximoPapelEsperado +
+            ') com ' +
+            volsIdsArray.length +
+            ' volume(s)',
+        )
+        txApp.save(hist)
+      } catch (_) {}
     })
 
     return e.json(200, {

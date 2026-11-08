@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-08T15:49:20.717Z",
+  "generatedAt": "2026-11-08T16:12:09.610Z",
   "collections": [
     {
       "name": "users",
@@ -183,8 +183,8 @@
       "name": "fechamentos",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != \"\"",
-        "view": "@request.auth.id != \"\"",
+        "list": "@request.auth.role = \"gestor\" || criado_por = @request.auth.id || loja = @request.auth.loja",
+        "view": "@request.auth.role = \"gestor\" || criado_por = @request.auth.id || loja = @request.auth.loja",
         "create": "@request.auth.id != \"\"",
         "update": "",
         "delete": ""
@@ -235,8 +235,8 @@
       "name": "volumes",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != \"\" && (responsavel_atual = @request.auth.id || criado_por = @request.auth.id || entrega_atual.recebeu_por = @request.auth.id || @request.auth.role = \"gestor\")",
-        "view": "@request.auth.id != \"\" && (responsavel_atual = @request.auth.id || criado_por = @request.auth.id || entrega_atual.recebeu_por = @request.auth.id || @request.auth.role = \"gestor\")",
+        "list": "@request.auth.role = \"gestor\" || responsavel_atual = @request.auth.id || criado_por = @request.auth.id || @collection.entrega_volumes.entrega.recebeu_por ?= @request.auth.id",
+        "view": "@request.auth.role = \"gestor\" || responsavel_atual = @request.auth.id || criado_por = @request.auth.id || @collection.entrega_volumes.entrega.recebeu_por ?= @request.auth.id",
         "create": "@request.auth.id != \"\"",
         "update": "",
         "delete": ""
@@ -312,7 +312,8 @@
             "com_gestor",
             "em_entrega",
             "divergencia",
-            "com_financeiro"
+            "com_financeiro",
+            "aberto_pelo_gestor"
           ]
         },
         {
@@ -444,8 +445,8 @@
       "name": "entregas",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != \"\" && (entregou_por = @request.auth.id || recebeu_por = @request.auth.id || @request.auth.role = \"gestor\")",
-        "view": "@request.auth.id != \"\" && (entregou_por = @request.auth.id || recebeu_por = @request.auth.id || @request.auth.role = \"gestor\")",
+        "list": "@request.auth.role = \"gestor\" || entregou_por = @request.auth.id || recebeu_por = @request.auth.id",
+        "view": "@request.auth.role = \"gestor\" || entregou_por = @request.auth.id || recebeu_por = @request.auth.id",
         "create": null,
         "update": null,
         "delete": null
@@ -522,8 +523,8 @@
       "name": "entrega_volumes",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != \"\" && (entrega.entregou_por = @request.auth.id || entrega.recebeu_por = @request.auth.id || @request.auth.role = \"gestor\")",
-        "view": "@request.auth.id != \"\" && (entrega.entregou_por = @request.auth.id || entrega.recebeu_por = @request.auth.id || @request.auth.role = \"gestor\")",
+        "list": "@request.auth.role = \"gestor\" || entrega.entregou_por = @request.auth.id || entrega.recebeu_por = @request.auth.id",
+        "view": "@request.auth.role = \"gestor\" || entrega.entregou_por = @request.auth.id || entrega.recebeu_por = @request.auth.id",
         "create": null,
         "update": null,
         "delete": null
@@ -644,6 +645,81 @@
         }
       ],
       "indexes": ["CREATE INDEX idx_lacre_tentativas_volume ON lacre_tentativas (volume)"]
+    },
+    {
+      "name": "historico",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
+        "create": null,
+        "update": null,
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "usuario",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "acao",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "volumes_ids",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "malote",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "malotes"
+        },
+        {
+          "name": "lacre",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "entrega_numero",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "detalhes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_historico_acao ON historico (acao)",
+        "CREATE INDEX idx_historico_usuario ON historico (usuario)"
+      ]
     }
   ]
 }

@@ -141,6 +141,12 @@ export const SITUACOES_VOLUME: Record<
     text: 'text-purple-700',
     border: 'border-purple-200',
   },
+  aberto_pelo_gestor: {
+    label: 'Aberto pelo gestor',
+    bg: 'bg-teal-50',
+    text: 'text-teal-700',
+    border: 'border-teal-200',
+  },
   divergencia: {
     label: 'Divergência',
     bg: 'bg-red-50',

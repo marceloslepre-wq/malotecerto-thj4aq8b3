@@ -30,11 +30,17 @@ import type { Volume } from '@/types/database'
 export function urlFotoVolume(volume: Volume, thumb = ''): string {
   const arquivo = typeof volume.foto === 'string' ? volume.foto : ''
   if (!arquivo) return ''
-  const sufixo = thumb ? `?thumb=${thumb}` : ''
   return pb.files.getURL(
-    { id: volume.id, collectionId: volume.collectionId || '' } as never,
+    {
+      id: volume.id,
+      collectionId: volume.collectionId || 'volumes',
+      collectionName: 'volumes',
+    } as never,
     arquivo,
-    thumb ? { thumb } : {},
+    {
+      ...(thumb ? { thumb } : {}),
+      ...(pb.authStore.token ? { token: pb.authStore.token } : {}),
+    },
   )
 }
 
@@ -206,17 +212,20 @@ export default function MeusVolumes() {
                   </div>
                 </div>
 
-                {!cancelado && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => abrirCancelar(v)}
-                    className="mt-3 w-full h-12 rounded-xl border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 font-semibold"
-                  >
-                    <XCircle className="w-4 h-4 mr-2" />
-                    Cancelar volume
-                  </Button>
-                )}
+                {!cancelado &&
+                  user?.role === 'caixa' &&
+                  v.criado_por === user.id &&
+                  v.situacao === 'na_loja' && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => abrirCancelar(v)}
+                      className="mt-3 w-full h-12 rounded-xl border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 font-semibold"
+                    >
+                      <XCircle className="w-4 h-4 mr-2" />
+                      Cancelar volume
+                    </Button>
+                  )}
               </li>
             )
           })}

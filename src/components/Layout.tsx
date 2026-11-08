@@ -15,6 +15,7 @@ import {
   Package,
   Send,
   PackageCheck,
+  FileText,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { rotuloPapel } from '@/lib/formatters'
@@ -55,9 +56,16 @@ export default function Layout() {
     }
     carregar()
     const timer = setInterval(carregar, 30000)
+
+    const aoAtualizar = () => {
+      carregar()
+    }
+    window.addEventListener('entrega-confirmada', aoAtualizar)
+
     return () => {
       ativo = false
       clearInterval(timer)
+      window.removeEventListener('entrega-confirmada', aoAtualizar)
     }
   }, [user, location.pathname])
 
@@ -78,10 +86,12 @@ export default function Layout() {
   const navItems: { path: string; label: string; icon: typeof Home; badge?: number }[] = isGestor
     ? [
         { path: '/inicio', label: 'Início', icon: Home },
+        { path: '/onde-estao-os-volumes', label: 'Onde estão os volumes', icon: ShieldCheck },
         { path: '/receber', label: 'Receber', icon: PackageCheck, badge: entregasPendentes },
         { path: '/meus-volumes', label: 'Meus volumes', icon: Package },
         { path: '/lojas', label: 'Lojas', icon: Store },
         { path: '/usuarios', label: 'Usuários', icon: Users },
+        { path: '/historico', label: 'Histórico', icon: FileText },
         { path: '/malotes', label: 'Malotes', icon: Briefcase },
         { path: '/perfil', label: 'Perfil', icon: User },
       ]

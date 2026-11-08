@@ -60,6 +60,7 @@ export type SituacaoVolume =
   | 'com_gestor'
   | 'em_entrega'
   | 'divergencia'
+  | 'aberto_pelo_gestor'
 
 export interface Volume {
   id: string
@@ -103,3 +104,4 @@ export type SituacaoVolumeEntrega =
   | 'com_financeiro'
   | 'com_gestor'
   | 'divergencia'
+  | 'aberto_pelo_gestor'

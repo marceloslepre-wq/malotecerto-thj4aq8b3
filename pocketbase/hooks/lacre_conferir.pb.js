@@ -72,6 +72,29 @@ routerAdd('POST', '/backend/v1/conferir-lacre', (e) => {
         // Falha no registro não interrompe resposta
       }
 
+      // Registra no histórico permanente
+      try {
+        const histCol = $app.findCollectionByNameOrId('historico')
+        const hist = new Record(histCol)
+        hist.set('usuario', authUser.id)
+        hist.set('acao', 'lacre_invalido')
+        hist.set('volumes_ids', volumeId)
+        const maloteId = volume.getString('malote')
+        if (maloteId) hist.set('malote', maloteId)
+        hist.set('lacre', digitado)
+        if (entregaId) {
+          try {
+            const entRec = $app.findRecordById('entregas', entregaId)
+            hist.set('entrega_numero', entRec.getInt('numero'))
+          } catch (_) {}
+        }
+        hist.set(
+          'detalhes',
+          'Tentativa de conferência com lacre incorreto: digitado "' + digitado + '"',
+        )
+        $app.save(hist)
+      } catch (_) {}
+
       return e.json(200, {
         ok: true,
         valido: false,

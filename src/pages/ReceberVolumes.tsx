@@ -252,6 +252,7 @@ export default function ReceberVolumes() {
       })
       setAberta('')
       setConfirmando(false)
+      window.dispatchEvent(new CustomEvent('entrega-confirmada'))
       await carregar()
     } catch (err) {
       toast({

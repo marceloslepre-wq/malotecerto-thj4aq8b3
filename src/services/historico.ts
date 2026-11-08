@@ -1,0 +1,53 @@
+import pb from '@/lib/pocketbase/client'
+
+export interface RegistroHistorico {
+  id: string
+  created: string
+  usuario: string
+  acao: string
+  volumes_ids: string
+  malote?: string
+  lacre?: string
+  entrega_numero?: number
+  detalhes?: string
+  expand?: {
+    usuario?: {
+      name?: string
+      username?: string
+      role?: string
+    }
+    malote?: {
+      codigo?: string
+    }
+  }
+}
+
+export const ROTULOS_ACAO_HISTORICO: Record<string, string> = {
+  cadastro_volume: 'Cadastro de volume',
+  cancelamento_volume: 'Cancelamento de volume',
+  envio_entrega: 'Envio de entrega',
+  cancelamento_entrega: 'Cancelamento de entrega',
+  confirmacao_entrega: 'Confirmação de entrega',
+  recusa_volume: 'Recusa de volume',
+  lacre_invalido: 'Lacre não conferiu',
+  liberacao_malote: 'Liberação de malote',
+  login: 'Login no sistema',
+  cadastro_usuario: 'Cadastro de usuário',
+  alteracao_usuario: 'Alteração de usuário',
+  cadastro_malote: 'Cadastro de malote',
+  alteracao_malote: 'Alteração de malote',
+}
+
+export function rotuloAcao(acao: string): string {
+  return ROTULOS_ACAO_HISTORICO[acao] || acao
+}
+
+export async function listarHistorico(limite = 100): Promise<RegistroHistorico[]> {
+  return pb
+    .collection('historico')
+    .getList<RegistroHistorico>(1, limite, {
+      sort: '-created',
+      expand: 'usuario,malote',
+    })
+    .then((res) => res.items)
+}
