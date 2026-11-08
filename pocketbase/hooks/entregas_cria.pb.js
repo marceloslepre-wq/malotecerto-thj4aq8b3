@@ -34,7 +34,12 @@ routerAdd(
       throw new BadRequestError('Seu papel não permite entregar volumes.')
     }
 
-    const recebedor = $app.findRecordById('users', recebedorId)
+    let recebedor
+    try {
+      recebedor = $app.findRecordById('users', recebedorId)
+    } catch (_) {
+      throw new BadRequestError('Destinatário não encontrado.')
+    }
     if (!recebedor.getBool('ativo')) {
       throw new BadRequestError('O usuário selecionado está inativo.')
     }

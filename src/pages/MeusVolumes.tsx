@@ -17,6 +17,7 @@ import { Badge } from '@/components/ui/badge'
 import { useToast } from '@/hooks/use-toast'
 import { formatarData, formatarDataHora, formatarMoeda } from '@/lib/formatters'
 import { listarMeusVolumes, cancelarVolume } from '@/services/volumes'
+import { buscarNomesUsuarios } from '@/services/nomesUsuarios'
 import { getErrorMessage } from '@/lib/pocketbase/errors'
 import { IdentificacaoVolume } from '@/components/IdentificacaoVolume'
 import type { Volume } from '@/types/database'
@@ -42,12 +43,22 @@ export default function MeusVolumes() {
   const [motivo, setMotivo] = useState('')
   const [erroMotivo, setErroMotivo] = useState('')
   const [cancelando, setCancelando] = useState(false)
+  const [nomesUsuarios, setNomesUsuarios] = useState<Record<string, string>>({})
 
   const carregar = useCallback(async () => {
     if (!user?.id) return
     setCarregando(true)
     try {
       const lista = await listarMeusVolumes(user.id, { incluirCancelados: true })
+      const ids: string[] = []
+      for (const v of lista) {
+        if (!v.expand?.criado_por?.name && v.criado_por) ids.push(v.criado_por)
+        if (!v.expand?.cancelado_por?.name && v.cancelado_por) ids.push(v.cancelado_por)
+      }
+      if (ids.length > 0) {
+        const mapa = await buscarNomesUsuarios(ids)
+        setNomesUsuarios((prev) => ({ ...prev, ...mapa }))
+      }
       setVolumes(lista)
     } catch (err) {
       toast({
@@ -163,14 +174,21 @@ export default function MeusVolumes() {
                       {formatarMoeda(v.valor || 0)}
                     </p>
                     <p className="text-[11px] text-[#5B6675] mt-0.5">
-                      Cadastrado por {v.expand?.criado_por?.name || '—'} em{' '}
-                      {formatarDataHora(v.created)}
+                      Cadastrado por{' '}
+                      {v.expand?.criado_por?.name ||
+                        (v.criado_por ? nomesUsuarios[v.criado_por] : '') ||
+                        '—'}{' '}
+                      em {formatarDataHora(v.created)}
                     </p>
                     {cancelado && (
                       <p className="text-[11px] text-red-700 mt-0.5">
                         <ShieldBan className="w-3 h-3 inline mr-1 -mt-0.5" />
                         Cancelado em {formatarDataHora(v.cancelado_em || '')}
-                        {v.expand?.cancelado_por?.name ? ` por ${v.expand.cancelado_por.name}` : ''}
+                        {(v.expand?.cancelado_por?.name ||
+                          (v.cancelado_por ? nomesUsuarios[v.cancelado_por] : '')) &&
+                          ` por ${
+                            v.expand?.cancelado_por?.name || nomesUsuarios[v.cancelado_por!]
+                          }`}
                         {v.cancelado_motivo ? ` — motivo: ${v.cancelado_motivo}` : ''}
                       </p>
                     )}

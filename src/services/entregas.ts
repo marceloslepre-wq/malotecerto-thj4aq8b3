@@ -50,6 +50,30 @@ export async function gravarTentativaLacre(input: {
   })
 }
 
+export interface DestinatarioEntrega {
+  id: string
+  name: string
+  role: string
+  loja?: {
+    id: string
+    nome: string
+  } | null
+}
+
+export interface RespostaDestinatarios {
+  ok: boolean
+  papel_origem: string
+  proximo_papel: string | null
+  destinatarios: DestinatarioEntrega[]
+}
+
+export async function listarDestinatarios(): Promise<DestinatarioEntrega[]> {
+  const resposta = await pb.send<RespostaDestinatarios>('/backend/v1/destinatarios', {
+    method: 'GET',
+  })
+  return resposta.destinatarios || []
+}
+
 export async function listarEntregasPendentes(recebedorId: string): Promise<Entrega[]> {
   return await pb.collection('entregas').getFullList<Entrega>({
     filter: `recebeu_por = "${recebedorId}" && situacao = "aguardando"`,

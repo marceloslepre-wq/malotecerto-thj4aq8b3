@@ -23,6 +23,7 @@ import {
   gravarTentativaLacre,
   OPCOES_RECUSA,
 } from '@/services/entregas'
+import { buscarNomesUsuarios } from '@/services/nomesUsuarios'
 import { getErrorMessage } from '@/lib/pocketbase/errors'
 import { IdentificacaoVolume } from '@/components/IdentificacaoVolume'
 import { urlFotoVolume } from '@/pages/MeusVolumes'
@@ -45,6 +46,7 @@ export default function ReceberVolumes() {
 
   const [carregando, setCarregando] = useState(true)
   const [entregas, setEntregas] = useState<{ entrega: Entrega; itens: EntregaVolume[] }[]>([])
+  const [nomesEntregadores, setNomesEntregadores] = useState<Record<string, string>>({})
   const [aberta, setAberta] = useState<string>('') // id da entrega aberta
   const [marcas, setMarcas] = useState<Record<string, MarcaItem>>({})
   const [erroLacre, setErroLacre] = useState<Record<string, string>>({})
@@ -57,9 +59,17 @@ export default function ReceberVolumes() {
     try {
       const lista = await listarEntregasPendentes(user.id)
       const comItens: { entrega: Entrega; itens: EntregaVolume[] }[] = []
+      const idsEntregadores: string[] = []
       for (const entrega of lista) {
         const itens = await listarItensDaEntrega(entrega.id)
         comItens.push({ entrega, itens })
+        if (!entrega.expand?.entregou_por?.name && entrega.entregou_por) {
+          idsEntregadores.push(entrega.entregou_por)
+        }
+      }
+      if (idsEntregadores.length > 0) {
+        const mapa = await buscarNomesUsuarios(idsEntregadores)
+        setNomesEntregadores((prev) => ({ ...prev, ...mapa }))
       }
       setEntregas(comItens)
       // restabelece as marcas de uma entrega que continua pendente
@@ -273,8 +283,11 @@ export default function ReceberVolumes() {
                         Entrega nº {entrega.numero}
                       </p>
                       <p className="text-xs text-amber-800 mt-0.5">
-                        Enviada por {entrega.expand?.entregou_por?.name || '—'} ·{' '}
-                        {formatarDataHora(entrega.enviado_em)}
+                        Enviada por{' '}
+                        {entrega.expand?.entregou_por?.name ||
+                          nomesEntregadores[entrega.entregou_por] ||
+                          '—'}{' '}
+                        · {formatarDataHora(entrega.enviado_em)}
                       </p>
                       <p className="text-xs text-amber-800">
                         {itens.length} volume(s) · {formatarMoeda(total)} · destino{' '}

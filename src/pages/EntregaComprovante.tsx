@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge'
 import { formatarDataHora, formatarMoeda, rotuloPapel } from '@/lib/formatters'
 import { ROTULOS_SITUACAO_ENTREGA, ROTULOS_OPCAO_RECUSA } from '@/types/entregas'
 import { buscarEntrega, listarItensDaEntrega } from '@/services/entregas'
+import { buscarNomesUsuarios } from '@/services/nomesUsuarios'
 import type { Entrega, EntregaVolume } from '@/types/entregas'
 import type { Volume } from '@/types/database'
 import { getErrorMessage } from '@/lib/pocketbase/errors'
@@ -20,15 +21,25 @@ export default function EntregaComprovante() {
   const [itens, setItens] = useState<EntregaVolume[]>([])
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
+  const [nomesExtras, setNomesExtras] = useState<Record<string, string>>({})
 
   useEffect(() => {
     if (!id) return
     let ativo = true
     Promise.all([buscarEntrega(id), listarItensDaEntrega(id)])
-      .then(([e, lista]) => {
+      .then(async ([e, lista]) => {
         if (!ativo) return
         setEntrega(e)
         setItens(lista)
+
+        // Se os nomes não vieram pelo expand (usuário não-gestor), busca via rota segura
+        const idsBuscar: string[] = []
+        if (!e.expand?.entregou_por?.name && e.entregou_por) idsBuscar.push(e.entregou_por)
+        if (!e.expand?.recebeu_por?.name && e.recebeu_por) idsBuscar.push(e.recebeu_por)
+        if (idsBuscar.length > 0) {
+          const mapa = await buscarNomesUsuarios(idsBuscar)
+          if (ativo) setNomesExtras(mapa)
+        }
       })
       .catch((err) => {
         if (ativo) setErro(getErrorMessage(err))
@@ -69,8 +80,14 @@ export default function EntregaComprovante() {
     )
   }
 
-  const nomeEntregou = entrega.expand?.entregou_por?.name || '—'
-  const nomeRecebeu = entrega.expand?.recebeu_por?.name || '—'
+  const nomeEntregou =
+    entrega.expand?.entregou_por?.name ||
+    (entrega.entregou_por ? nomesExtras[entrega.entregou_por] : '') ||
+    '—'
+  const nomeRecebeu =
+    entrega.expand?.recebeu_por?.name ||
+    (entrega.recebeu_por ? nomesExtras[entrega.recebeu_por] : '') ||
+    '—'
 
   const recebidos = itens.filter((i) => i.resultado === 'recebido')
   const recusados = itens.filter((i) => i.resultado === 'recusado')

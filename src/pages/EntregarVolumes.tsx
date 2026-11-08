@@ -17,10 +17,17 @@ import { Input } from '@/components/ui/input'
 import { useToast } from '@/hooks/use-toast'
 import { formatarDataHora, formatarMoeda, rotuloPapel } from '@/lib/formatters'
 import { listarMeusVolumes } from '@/services/volumes'
-import { criarEntrega, cancelarEntrega, listarItensDaEntrega } from '@/services/entregas'
+import {
+  criarEntrega,
+  cancelarEntrega,
+  listarItensDaEntrega,
+  listarDestinatarios,
+  DestinatarioEntrega,
+} from '@/services/entregas'
 import { getErrorMessage } from '@/lib/pocketbase/errors'
 import { IdentificacaoVolume } from '@/components/IdentificacaoVolume'
-import type { Volume, UserRecord } from '@/types/database'
+import { buscarNomesUsuarios } from '@/services/nomesUsuarios'
+import type { Volume } from '@/types/database'
 import type { Entrega, EntregaVolume } from '@/types/entregas'
 
 /** Próximo papel do caminho: Caixa → Motorista → Financeiro → Gestor */
@@ -40,7 +47,7 @@ export default function EntregarVolumes() {
     { entrega: Entrega; itens: EntregaVolume[] }[]
   >([])
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set())
-  const [destinatarios, setDestinatarios] = useState<UserRecord[]>([])
+  const [destinatarios, setDestinatarios] = useState<DestinatarioEntrega[]>([])
   const [destinatarioId, setDestinatarioId] = useState('')
 
   const [dialogoAberto, setDialogoAberto] = useState(false)
@@ -48,6 +55,7 @@ export default function EntregarVolumes() {
   const [erroPin, setErroPin] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [cancelandoId, setCancelandoId] = useState('')
+  const [nomesRecebedores, setNomesRecebedores] = useState<Record<string, string>>({})
 
   const proximoPapel = user ? PROXIMO_PAPEL[user.role] : undefined
 
@@ -66,9 +74,17 @@ export default function EntregarVolumes() {
       setVolumes(lista)
 
       const pendentes: { entrega: Entrega; itens: EntregaVolume[] }[] = []
+      const idsRecebedores: string[] = []
       for (const entrega of minhasEntregas) {
         const itens = await listarItensDaEntrega(entrega.id)
         pendentes.push({ entrega, itens })
+        if (!entrega.expand?.recebeu_por?.name && entrega.recebeu_por) {
+          idsRecebedores.push(entrega.recebeu_por)
+        }
+      }
+      if (idsRecebedores.length > 0) {
+        const mapa = await buscarNomesUsuarios(idsRecebedores)
+        setNomesRecebedores((prev) => ({ ...prev, ...mapa }))
       }
       setEntregasPendentes(pendentes)
     } catch (err) {
@@ -86,20 +102,16 @@ export default function EntregarVolumes() {
     carregar()
   }, [carregar])
 
-  // Destinatários: usuários ATIVOS do próximo papel do caminho
+  // Destinatários: busca via rota segura do backend que calcula o próximo papel e ignora regra de leitura de users
   useEffect(() => {
     if (!proximoPapel) return
     let vivo = true
-    pb.collection('users')
-      .getFullList<UserRecord>({
-        filter: `role = "${proximoPapel}" && ativo = true`,
-        sort: 'name',
-        expand: 'loja',
-      })
+    listarDestinatarios()
       .then((lista) => {
         if (vivo) setDestinatarios(lista)
       })
-      .catch(() => {
+      .catch((err) => {
+        console.error('Erro ao listar destinatários:', err)
         if (vivo) setDestinatarios([])
       })
     return () => {
@@ -245,7 +257,9 @@ export default function EntregarVolumes() {
                       <div>
                         <p className="text-sm font-bold text-amber-900">
                           Entrega nº {entrega.numero} — em entrega para{' '}
-                          {entrega.expand?.recebeu_por?.name || '—'}
+                          {entrega.expand?.recebeu_por?.name ||
+                            nomesRecebedores[entrega.recebeu_por] ||
+                            '—'}
                         </p>
                         <p className="text-xs text-amber-800 mt-0.5">
                           {formatarDataHora(entrega.enviado_em)} ·{' '}
@@ -370,9 +384,7 @@ export default function EntregarVolumes() {
                       >
                         <div className="text-left">
                           <p className="text-sm font-semibold">{d.name}</p>
-                          {d.expand?.loja?.nome && (
-                            <p className="text-xs opacity-70">{d.expand.loja.nome}</p>
-                          )}
+                          {d.loja?.nome && <p className="text-xs opacity-70">{d.loja.nome}</p>}
                         </div>
                       </button>
                     ))}
