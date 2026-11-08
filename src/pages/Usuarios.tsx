@@ -50,7 +50,7 @@ import { listarLojas } from '@/services/lojas'
 import type { UserRecord, Loja } from '@/types/database'
 import { rotuloPapel, PAPEIS_USUARIO, formatarData } from '@/lib/formatters'
 import pb from '@/lib/pocketbase/client'
-import { getErrorMessage } from '@/lib/pocketbase/errors'
+import { extractFieldErrors, getErrorMessage } from '@/lib/pocketbase/errors'
 import { toast } from '@/hooks/use-toast'
 
 export default function Usuarios() {
@@ -166,7 +166,7 @@ export default function Usuarios() {
       errors.pin = 'O PIN deve ter de 4 a 6 números.'
     }
 
-    // Regra: PIN diferente da senha!
+    // Regra: PIN diferente da senha (só quando uma NOVA senha foi digitada)!
     if (senha && pin && senha.trim() === pin.trim()) {
       errors.pin = 'O PIN deve ser diferente da senha informada.'
     }
@@ -224,6 +224,7 @@ export default function Usuarios() {
       setIsModalOpen(false)
       carregarDados()
     } catch (err: unknown) {
+      const errosCampos = extractFieldErrors(err)
       const msg = getErrorMessage(err)
       if (msg.toLowerCase().includes('pin')) {
         setFieldErrors((prev) => ({ ...prev, pin: msg }))
@@ -236,6 +237,36 @@ export default function Usuarios() {
           ...prev,
           login: 'Este e-mail ou nome de usuário já está em uso.',
         }))
+      } else if (Object.keys(errosCampos).length > 0) {
+        // Erros por campo vindos do servidor, com rótulos amigáveis em pt-BR
+        const rotulos: Record<string, string> = {
+          email: 'login',
+          username: 'login',
+          password: 'senha',
+          passwordConfirm: 'senha',
+          oldPassword: 'senha',
+          pin: 'pin',
+          name: 'nome',
+          loja: 'lojaId',
+          role: 'papel',
+        }
+        const novosErros: Record<string, string> = {}
+        for (const [campo, detalhe] of Object.entries(errosCampos)) {
+          const destino = rotulos[campo] || campo
+          const mensagemAmigavel =
+            destino === 'login'
+              ? 'Este e-mail ou nome de usuário já está em uso.'
+              : destino === 'senha'
+                ? 'Não foi possível alterar a senha. Informe uma nova senha de pelo menos 8 caracteres e tente novamente.'
+                : detalhe
+          if (novosErros[destino] && novosErros[destino] !== mensagemAmigavel) continue
+          novosErros[destino] = mensagemAmigavel
+        }
+        if (Object.keys(novosErros).length > 0) {
+          setFieldErrors((prev) => ({ ...prev, ...novosErros }))
+        } else {
+          setSubmitError('Não foi possível salvar o usuário. Verifique os dados e tente novamente.')
+        }
       } else {
         setSubmitError(msg || 'Erro ao salvar o usuário.')
       }
