@@ -136,3 +136,46 @@ export async function listarVolumesDoFechamento(fechamentoId: string): Promise<V
     expand: 'malote,criado_por',
   })
 }
+
+export interface FiltrosTodosOsVolumes {
+  tipo?: 'todos' | 'envelope_banco' | 'malote_lacre'
+  situacao?: string
+  dataMovimento?: string // yyyy-mm-dd
+  responsavel?: string // user ID
+  busca?: string
+}
+
+/**
+ * Lista todos os volumes visíveis (para Gestor) com expansão completa.
+ */
+export async function listarTodosOsVolumes(filtros?: FiltrosTodosOsVolumes): Promise<Volume[]> {
+  const partes: string[] = []
+
+  if (filtros?.tipo && filtros.tipo !== 'todos') {
+    partes.push(`tipo = "${filtros.tipo}"`)
+  }
+
+  if (filtros?.situacao && filtros.situacao !== 'todos') {
+    partes.push(`situacao = "${filtros.situacao}"`)
+  }
+
+  if (filtros?.responsavel && filtros.responsavel !== 'todos') {
+    partes.push(`responsavel_atual = "${filtros.responsavel}"`)
+  }
+
+  return await pb.collection('volumes').getFullList<Volume>({
+    filter: partes.length > 0 ? partes.join(' && ') : undefined,
+    sort: '-created',
+    expand: 'malote,fechamento,fechamento.loja,criado_por,cancelado_por,responsavel_atual',
+  })
+}
+
+/**
+ * Busca um único volume com expansões completas.
+ */
+export async function buscarVolumePorId(id: string): Promise<Volume> {
+  return await pb.collection('volumes').getOne<Volume>(id, {
+    expand:
+      'malote,fechamento,fechamento.loja,criado_por,cancelado_por,responsavel_atual,responsavel_anterior',
+  })
+}

@@ -51,3 +51,30 @@ export async function listarHistorico(limite = 100): Promise<RegistroHistorico[]
     })
     .then((res) => res.items)
 }
+
+/**
+ * Busca todos os registros de histórico que afetam um volume específico
+ * (ou pelo id do volume contido em volumes_ids, ou pelo malote/lacre do volume).
+ */
+export async function buscarHistoricoDoVolume(volume: {
+  id: string
+  malote?: string
+  lacre?: string
+}): Promise<RegistroHistorico[]> {
+  const condicoes = [`volumes_ids ~ "${volume.id}"`]
+  if (volume.malote) {
+    condicoes.push(`malote = "${volume.malote}"`)
+  }
+  if (volume.lacre) {
+    condicoes.push(`lacre = "${volume.lacre}"`)
+  }
+
+  const filtro = condicoes.join(' || ')
+  const res = await pb.collection('historico').getFullList<RegistroHistorico>({
+    filter: filtro,
+    sort: 'created',
+    expand: 'usuario,malote',
+  })
+
+  return res
+}

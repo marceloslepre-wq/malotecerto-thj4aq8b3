@@ -22,6 +22,12 @@ onRecordAfterCreateSuccess((e) => {
   try {
     const histCol = $app.findCollectionByNameOrId('historico')
     const hist = new Record(histCol)
+    let authUserId = ''
+    try {
+      if (e.auth && e.auth.id) authUserId = e.auth.id
+    } catch (_) {}
+    if (authUserId) hist.set('usuario', authUserId)
+
     hist.set('acao', 'cadastro_usuario')
     hist.set(
       'detalhes',
@@ -44,6 +50,12 @@ onRecordAfterUpdateSuccess((e) => {
   try {
     const histCol = $app.findCollectionByNameOrId('historico')
     const hist = new Record(histCol)
+    let authUserId = ''
+    try {
+      if (e.auth && e.auth.id) authUserId = e.auth.id
+    } catch (_) {}
+    if (authUserId) hist.set('usuario', authUserId)
+
     hist.set('acao', 'alteracao_usuario')
     hist.set(
       'detalhes',
@@ -52,7 +64,9 @@ onRecordAfterUpdateSuccess((e) => {
         ' (' +
         e.record.getString('email') +
         '), ativo: ' +
-        e.record.getBool('ativo'),
+        e.record.getBool('ativo') +
+        ', papel: ' +
+        e.record.getString('role'),
     )
     $app.save(hist)
   } catch (_) {}
@@ -66,6 +80,12 @@ onRecordAfterCreateSuccess((e) => {
   try {
     const histCol = $app.findCollectionByNameOrId('historico')
     const hist = new Record(histCol)
+    let authUserId = ''
+    try {
+      if (e.auth && e.auth.id) authUserId = e.auth.id
+    } catch (_) {}
+    if (authUserId) hist.set('usuario', authUserId)
+
     hist.set('acao', 'cadastro_malote')
     hist.set('malote', e.record.id)
     hist.set(
@@ -88,6 +108,12 @@ onRecordAfterUpdateSuccess((e) => {
   try {
     const histCol = $app.findCollectionByNameOrId('historico')
     const hist = new Record(histCol)
+    let authUserId = ''
+    try {
+      if (e.auth && e.auth.id) authUserId = e.auth.id
+    } catch (_) {}
+    if (authUserId) hist.set('usuario', authUserId)
+
     hist.set('acao', 'alteracao_malote')
     hist.set('malote', e.record.id)
     hist.set(

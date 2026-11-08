@@ -90,6 +90,16 @@ export async function listarEntregasFeitas(entregadorId: string): Promise<Entreg
   })
 }
 
+/**
+ * Lista todas as entregas do sistema (visão Gestor)
+ */
+export async function listarTodasAsEntregas(): Promise<Entrega[]> {
+  return await pb.collection('entregas').getFullList<Entrega>({
+    sort: '-enviado_em',
+    expand: 'entregou_por,recebeu_por',
+  })
+}
+
 export async function buscarEntrega(id: string): Promise<Entrega> {
   return await pb.collection('entregas').getOne<Entrega>(id, {
     expand: 'entregou_por,recebeu_por',

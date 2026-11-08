@@ -1,0 +1,550 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  Package,
+  Search,
+  Filter,
+  AlertTriangle,
+  Loader2,
+  Clock,
+  Landmark,
+  User,
+  ChevronRight,
+  ShieldAlert,
+} from 'lucide-react'
+import { Input } from '@/components/ui/input'
+import { Badge } from '@/components/ui/badge'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { IdentificacaoVolume } from '@/components/IdentificacaoVolume'
+import { VolumeDetalhesModal } from '@/components/VolumeDetalhesModal'
+import { urlFotoVolume } from '@/pages/MeusVolumes'
+import { listarTodosOsVolumes } from '@/services/volumes'
+import { buscarNomesUsuarios } from '@/services/nomesUsuarios'
+import { listarUsuarios } from '@/services/usuarios'
+import {
+  formatarData,
+  formatarDataHora,
+  formatarMoeda,
+  rotuloSituacaoVolume,
+} from '@/lib/formatters'
+import type { Volume, UserRecord } from '@/types/database'
+
+export default function OndeEstaoOsVolumes() {
+  const [volumes, setVolumes] = useState<Volume[]>([])
+  const [usuarios, setUsuarios] = useState<UserRecord[]>([])
+  const [nomesUsuarios, setNomesUsuarios] = useState<Record<string, string>>({})
+  const [carregando, setCarregando] = useState(true)
+
+  // Filtros e busca
+  const [busca, setBusca] = useState('')
+  const [filtroTipo, setFiltroTipo] = useState<string>('todos')
+  const [filtroSituacao, setFiltroSituacao] = useState<string>('todos')
+  const [filtroData, setFiltroData] = useState<string>('')
+  const [filtroResponsavel, setFiltroResponsavel] = useState<string>('todos')
+
+  // Modal de detalhe
+  const [volumeSelecionado, setVolumeSelecionado] = useState<Volume | null>(null)
+  const [modalAberto, setModalAberto] = useState(false)
+
+  const carregarDados = useCallback(async () => {
+    setCarregando(true)
+    try {
+      const [listaVols, listaUsers] = await Promise.all([listarTodosOsVolumes(), listarUsuarios()])
+
+      const ids: string[] = []
+      for (const v of listaVols) {
+        if (v.responsavel_atual) ids.push(v.responsavel_atual)
+        if (v.criado_por) ids.push(v.criado_por)
+      }
+      if (ids.length > 0) {
+        const mapa = await buscarNomesUsuarios(ids)
+        setNomesUsuarios((prev) => ({ ...prev, ...mapa }))
+      }
+
+      setVolumes(listaVols)
+      setUsuarios(listaUsers)
+    } catch (err) {
+      console.error('Erro ao carregar volumes:', err)
+    } finally {
+      setCarregando(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    carregarDados()
+  }, [carregarDados])
+
+  // Contadores por situação para os cards do topo
+  const contadores = useMemo(() => {
+    const naLoja = volumes.filter((v) => v.situacao === 'na_loja')
+    const comMotorista = volumes.filter((v) => v.situacao === 'com_motorista')
+    const noCofre = volumes.filter(
+      (v) => v.situacao === 'no_cofre' || v.situacao === 'com_financeiro',
+    )
+    const comGestor = volumes.filter(
+      (v) => v.situacao === 'com_gestor' || v.situacao === 'aberto_pelo_gestor',
+    )
+    const divergencia = volumes.filter((v) => v.situacao === 'divergencia')
+
+    const soma = (lista: Volume[]) => lista.reduce((acc, curr) => acc + (curr.valor || 0), 0)
+
+    return {
+      naLoja: { qtd: naLoja.length, total: soma(naLoja) },
+      comMotorista: { qtd: comMotorista.length, total: soma(comMotorista) },
+      noCofre: { qtd: noCofre.length, total: soma(noCofre) },
+      comGestor: { qtd: comGestor.length, total: soma(comGestor) },
+      divergencia: { qtd: divergencia.length, total: soma(divergencia) },
+    }
+  }, [volumes])
+
+  // Volumes divergentes destacados
+  const volumesDivergentes = useMemo(() => {
+    return volumes.filter((v) => v.situacao === 'divergencia')
+  }, [volumes])
+
+  // Filtro e busca aplicada sobre a lista completa
+  const volumesFiltrados = useMemo(() => {
+    return volumes.filter((v) => {
+      // 1. Busca textual por número do envelope, código do malote ou número do lacre
+      if (busca.trim()) {
+        const termo = busca.trim().toLowerCase()
+        const envelope = (v.numero_envelope || '').toLowerCase()
+        const maloteCod = (v.expand?.malote?.codigo || '').toLowerCase()
+        const lacre = (v.lacre || '').toLowerCase()
+
+        if (!envelope.includes(termo) && !maloteCod.includes(termo) && !lacre.includes(termo)) {
+          return false
+        }
+      }
+
+      // 2. Filtro por tipo
+      if (filtroTipo !== 'todos' && v.tipo !== filtroTipo) {
+        return false
+      }
+
+      // 3. Filtro por situação
+      if (filtroSituacao !== 'todos') {
+        if (filtroSituacao === 'no_cofre') {
+          if (v.situacao !== 'no_cofre' && v.situacao !== 'com_financeiro') return false
+        } else if (filtroSituacao === 'com_gestor') {
+          if (v.situacao !== 'com_gestor' && v.situacao !== 'aberto_pelo_gestor') return false
+        } else if (v.situacao !== filtroSituacao) {
+          return false
+        }
+      }
+
+      // 4. Filtro por data do movimento
+      if (filtroData) {
+        const dataV = (v.expand?.fechamento?.data_movimento || v.created).slice(0, 10)
+        if (dataV !== filtroData) {
+          return false
+        }
+      }
+
+      // 5. Filtro por responsável
+      if (filtroResponsavel !== 'todos') {
+        if (v.responsavel_atual !== filtroResponsavel) {
+          return false
+        }
+      }
+
+      return true
+    })
+  }, [volumes, busca, filtroTipo, filtroSituacao, filtroData, filtroResponsavel])
+
+  const abrirDetalhe = (vol: Volume) => {
+    setVolumeSelecionado(vol)
+    setModalAberto(true)
+  }
+
+  return (
+    <div className="space-y-6 animate-fade-in pb-12">
+      {/* Cabeçalho */}
+      <div>
+        <h1 className="text-2xl font-bold text-[#173A5F]">Onde estão os volumes</h1>
+        <p className="text-sm text-[#5B6675] mt-0.5">
+          Painel de custódia e rastreamento em tempo real de todos os malotes e envelopes.
+        </p>
+      </div>
+
+      {/* Cartões no topo por situação */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        {/* Na loja */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm space-y-1">
+          <span className="text-xs font-semibold text-[#5B6675] block">Na loja</span>
+          <div className="text-2xl font-bold text-[#173A5F]">{contadores.naLoja.qtd}</div>
+          <p className="text-xs font-medium text-emerald-700">
+            {formatarMoeda(contadores.naLoja.total)}
+          </p>
+        </div>
+
+        {/* Com o motorista */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm space-y-1">
+          <span className="text-xs font-semibold text-[#5B6675] block">Com o motorista</span>
+          <div className="text-2xl font-bold text-[#173A5F]">{contadores.comMotorista.qtd}</div>
+          <p className="text-xs font-medium text-blue-700">
+            {formatarMoeda(contadores.comMotorista.total)}
+          </p>
+        </div>
+
+        {/* No cofre do galpão */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm space-y-1">
+          <span className="text-xs font-semibold text-[#5B6675] block">No cofre do galpão</span>
+          <div className="text-2xl font-bold text-[#173A5F]">{contadores.noCofre.qtd}</div>
+          <p className="text-xs font-medium text-indigo-700">
+            {formatarMoeda(contadores.noCofre.total)}
+          </p>
+        </div>
+
+        {/* Com o gestor */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm space-y-1">
+          <span className="text-xs font-semibold text-[#5B6675] block">Com o gestor</span>
+          <div className="text-2xl font-bold text-[#173A5F]">{contadores.comGestor.qtd}</div>
+          <p className="text-xs font-medium text-purple-700">
+            {formatarMoeda(contadores.comGestor.total)}
+          </p>
+        </div>
+
+        {/* Divergência */}
+        <div
+          className={[
+            'rounded-2xl border p-3.5 shadow-sm space-y-1 col-span-2 sm:col-span-1',
+            contadores.divergencia.qtd > 0
+              ? 'border-red-300 bg-red-50 text-red-900'
+              : 'border-slate-200 bg-white',
+          ].join(' ')}
+        >
+          <span
+            className={[
+              'text-xs font-semibold block flex items-center gap-1',
+              contadores.divergencia.qtd > 0 ? 'text-red-800' : 'text-[#5B6675]',
+            ].join(' ')}
+          >
+            {contadores.divergencia.qtd > 0 && (
+              <AlertTriangle className="w-3.5 h-3.5 text-red-600" />
+            )}
+            Divergência
+          </span>
+          <div
+            className={[
+              'text-2xl font-bold',
+              contadores.divergencia.qtd > 0 ? 'text-red-700' : 'text-[#173A5F]',
+            ].join(' ')}
+          >
+            {contadores.divergencia.qtd}
+          </div>
+          <p
+            className={[
+              'text-xs font-medium',
+              contadores.divergencia.qtd > 0 ? 'text-red-700' : 'text-slate-600',
+            ].join(' ')}
+          >
+            {formatarMoeda(contadores.divergencia.total)}
+          </p>
+        </div>
+      </div>
+
+      {/* Alerta de Divergências no Topo quando houver */}
+      {volumesDivergentes.length > 0 && (
+        <div className="rounded-2xl border-2 border-red-300 bg-red-50/80 p-4 shadow-sm space-y-3">
+          <div className="flex items-center gap-2 text-red-900 font-bold text-sm">
+            <ShieldAlert className="w-5 h-5 text-red-600 shrink-0" />
+            <span>Volumes com divergência pendente ({volumesDivergentes.length})</span>
+          </div>
+          <p className="text-xs text-red-800">
+            Atenção: estes volumes apresentaram divergência de lacre, violação ou extravio na
+            entrega.
+          </p>
+          <div className="space-y-2">
+            {volumesDivergentes.map((vol) => (
+              <div
+                key={vol.id}
+                onClick={() => abrirDetalhe(vol)}
+                className="flex items-center justify-between p-3 rounded-xl bg-white border border-red-200 cursor-pointer hover:bg-red-50/50 transition-colors"
+              >
+                <div>
+                  <IdentificacaoVolume volume={vol} className="text-sm font-bold text-red-900" />
+                  <p className="text-xs text-red-700 mt-0.5">
+                    {vol.divergencia_opcao || 'Divergência reportada'}
+                    {vol.divergencia_motivo ? ` — ${vol.divergencia_motivo}` : ''}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold text-[#173A5F]">
+                    {formatarMoeda(vol.valor || 0)}
+                  </span>
+                  <ChevronRight className="w-4 h-4 text-slate-400" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Filtros e Busca */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+        <div className="flex items-center gap-2 text-sm font-bold text-[#173A5F]">
+          <Filter className="w-4 h-4" />
+          <span>Filtros e busca</span>
+        </div>
+
+        {/* Busca por envelope, malote ou lacre */}
+        <div className="relative">
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Input
+            value={busca}
+            onChange={(e) => setBusca(e.target.value)}
+            placeholder="Buscar por nº do envelope, código do malote ou lacre..."
+            className="pl-9 h-11 rounded-xl text-sm"
+          />
+        </div>
+
+        {/* Linha com os 4 filtros */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          {/* Tipo */}
+          <div>
+            <label className="text-[11px] font-semibold text-[#5B6675] mb-1 block">Tipo</label>
+            <Select value={filtroTipo} onValueChange={setFiltroTipo}>
+              <SelectTrigger className="h-10 rounded-xl text-xs">
+                <SelectValue placeholder="Todos os tipos" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="todos">Todos os tipos</SelectItem>
+                <SelectItem value="envelope_banco">Envelope do banco</SelectItem>
+                <SelectItem value="malote_lacre">Malote com lacre</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Situação */}
+          <div>
+            <label className="text-[11px] font-semibold text-[#5B6675] mb-1 block">Situação</label>
+            <Select value={filtroSituacao} onValueChange={setFiltroSituacao}>
+              <SelectTrigger className="h-10 rounded-xl text-xs">
+                <SelectValue placeholder="Todas as situações" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="todos">Todas as situações</SelectItem>
+                <SelectItem value="na_loja">Na loja</SelectItem>
+                <SelectItem value="com_motorista">Com o motorista</SelectItem>
+                <SelectItem value="no_cofre">No cofre do galpão</SelectItem>
+                <SelectItem value="com_gestor">Com o gestor</SelectItem>
+                <SelectItem value="divergencia">Divergência</SelectItem>
+                <SelectItem value="cancelado">Cancelado</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Data do movimento */}
+          <div>
+            <label className="text-[11px] font-semibold text-[#5B6675] mb-1 block">
+              Data do movimento
+            </label>
+            <Input
+              type="date"
+              value={filtroData}
+              onChange={(e) => setFiltroData(e.target.value)}
+              className="h-10 rounded-xl text-xs"
+            />
+          </div>
+
+          {/* Responsável */}
+          <div>
+            <label className="text-[11px] font-semibold text-[#5B6675] mb-1 block">
+              Responsável
+            </label>
+            <Select value={filtroResponsavel} onValueChange={setFiltroResponsavel}>
+              <SelectTrigger className="h-10 rounded-xl text-xs">
+                <SelectValue placeholder="Todos os responsáveis" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="todos">Todos os responsáveis</SelectItem>
+                {usuarios.map((u) => (
+                  <SelectItem key={u.id} value={u.id}>
+                    {u.name} ({u.role})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        {/* Botão para limpar filtros caso algum esteja ativo */}
+        {(busca ||
+          filtroTipo !== 'todos' ||
+          filtroSituacao !== 'todos' ||
+          filtroData ||
+          filtroResponsavel !== 'todos') && (
+          <div className="flex justify-end pt-1">
+            <button
+              onClick={() => {
+                setBusca('')
+                setFiltroTipo('todos')
+                setFiltroSituacao('todos')
+                setFiltroData('')
+                setFiltroResponsavel('todos')
+              }}
+              className="text-xs text-blue-600 hover:underline font-medium"
+            >
+              Limpar filtros
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Lista de volumes */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between text-xs text-[#5B6675]">
+          <span>
+            Exibindo <strong>{volumesFiltrados.length}</strong> volume(s)
+          </span>
+          <span className="font-semibold text-[#173A5F]">
+            Total:{' '}
+            {formatarMoeda(volumesFiltrados.reduce((acc, curr) => acc + (curr.valor || 0), 0))}
+          </span>
+        </div>
+
+        {carregando ? (
+          <div className="flex items-center justify-center py-12 text-[#5B6675]">
+            <Loader2 className="w-5 h-5 animate-spin mr-2" /> Carregando volumes...
+          </div>
+        ) : volumesFiltrados.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-slate-300 py-12 text-center text-sm text-[#5B6675]">
+            Nenhum volume encontrado com os filtros aplicados.
+          </div>
+        ) : (
+          <ul className="space-y-2.5">
+            {volumesFiltrados.map((v) => {
+              const cancelado = v.situacao === 'cancelado'
+              const divergencia = v.situacao === 'divergencia'
+              const nomeResp =
+                v.expand?.responsavel_atual?.name || nomesUsuarios[v.responsavel_atual] || '—'
+
+              return (
+                <li
+                  key={v.id}
+                  onClick={() => abrirDetalhe(v)}
+                  className={[
+                    'rounded-2xl border bg-white p-3.5 sm:p-4 shadow-sm cursor-pointer hover:border-blue-400 hover:shadow-md transition-all',
+                    divergencia
+                      ? 'border-red-300 bg-red-50/30'
+                      : cancelado
+                        ? 'border-red-200 opacity-75'
+                        : 'border-slate-200',
+                  ].join(' ')}
+                >
+                  <div className="flex items-start gap-3">
+                    {/* Foto / Miniatura */}
+                    <div className="w-14 h-14 rounded-xl overflow-hidden bg-slate-100 shrink-0 border border-slate-200">
+                      {typeof v.foto === 'string' && v.foto ? (
+                        <img
+                          src={urlFotoVolume(v, '100x100')}
+                          alt="Foto do volume"
+                          className="w-full h-full object-cover"
+                          loading="lazy"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-slate-400">
+                          <Package className="w-6 h-6" />
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <IdentificacaoVolume volume={v} className="text-sm font-bold" />
+                        <Badge className={cnBadge(v.situacao)}>
+                          {rotuloSituacaoVolume(v.situacao)}
+                        </Badge>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#5B6675] mt-1">
+                        <span>
+                          {v.tipo === 'envelope_banco' ? 'Envelope do banco' : 'Malote com lacre'}
+                        </span>
+                        <span>·</span>
+                        <span>
+                          Movimento:{' '}
+                          <strong className="text-[#173A5F]">
+                            {formatarData(v.expand?.fechamento?.data_movimento || v.created)}
+                          </strong>
+                        </span>
+                      </div>
+
+                      <div className="flex items-baseline justify-between mt-1.5">
+                        <span className="text-base font-bold text-[#173A5F]">
+                          {formatarMoeda(v.valor || 0)}
+                        </span>
+                        <div className="flex items-center gap-1 text-xs text-[#5B6675]">
+                          <User className="w-3.5 h-3.5 text-slate-400" />
+                          <span>Com:</span>
+                          <strong className="text-[#173A5F]">{nomeResp}</strong>
+                        </div>
+                      </div>
+
+                      {/* Desde quando e loja de origem */}
+                      <div className="flex items-center justify-between text-[11px] text-[#5B6675] mt-1 pt-1.5 border-t border-slate-100">
+                        <span className="flex items-center gap-1">
+                          <Clock className="w-3 h-3 text-slate-400" />
+                          Desde: {formatarDataHora(v.updated || v.created)}
+                        </span>
+                        {v.expand?.fechamento?.expand?.loja?.nome && (
+                          <span className="flex items-center gap-1">
+                            <Landmark className="w-3 h-3 text-slate-400" />
+                            {v.expand.fechamento.expand.loja.nome}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <ChevronRight className="w-5 h-5 text-slate-400 self-center shrink-0" />
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </div>
+
+      {/* Modal de Detalhe do Volume */}
+      <VolumeDetalhesModal
+        volume={volumeSelecionado}
+        nomeResponsavel={
+          volumeSelecionado
+            ? volumeSelecionado.expand?.responsavel_atual?.name ||
+              nomesUsuarios[volumeSelecionado.responsavel_atual]
+            : ''
+        }
+        nomeCriador={
+          volumeSelecionado
+            ? volumeSelecionado.expand?.criado_por?.name ||
+              nomesUsuarios[volumeSelecionado.criado_por]
+            : ''
+        }
+        aberto={modalAberto}
+        onOpenChange={setModalAberto}
+      />
+    </div>
+  )
+}
+
+function cnBadge(situacao?: string): string {
+  if (situacao === 'divergencia' || situacao === 'cancelado') {
+    return 'bg-red-100 text-red-700 hover:bg-red-100'
+  }
+  if (situacao === 'com_gestor' || situacao === 'aberto_pelo_gestor') {
+    return 'bg-purple-100 text-purple-700 hover:bg-purple-100'
+  }
+  if (situacao === 'no_cofre' || situacao === 'com_financeiro') {
+    return 'bg-indigo-100 text-indigo-700 hover:bg-indigo-100'
+  }
+  if (situacao === 'com_motorista') {
+    return 'bg-blue-100 text-blue-700 hover:bg-blue-100'
+  }
+  return 'bg-emerald-100 text-emerald-700 hover:bg-emerald-100'
+}

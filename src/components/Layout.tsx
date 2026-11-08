@@ -87,12 +87,13 @@ export default function Layout() {
     ? [
         { path: '/inicio', label: 'Início', icon: Home },
         { path: '/onde-estao-os-volumes', label: 'Onde estão os volumes', icon: ShieldCheck },
+        { path: '/gestor/entregas', label: 'Entregas', icon: Send },
+        { path: '/malotes', label: 'Malotes', icon: Briefcase },
+        { path: '/historico', label: 'Histórico', icon: FileText },
         { path: '/receber', label: 'Receber', icon: PackageCheck, badge: entregasPendentes },
         { path: '/meus-volumes', label: 'Meus volumes', icon: Package },
         { path: '/lojas', label: 'Lojas', icon: Store },
         { path: '/usuarios', label: 'Usuários', icon: Users },
-        { path: '/historico', label: 'Histórico', icon: FileText },
-        { path: '/malotes', label: 'Malotes', icon: Briefcase },
         { path: '/perfil', label: 'Perfil', icon: User },
       ]
     : isCaixa

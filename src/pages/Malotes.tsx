@@ -10,7 +10,9 @@ import {
   AlertCircle,
   Loader2,
   Store,
-  FileText,
+  Lock,
+  User,
+  History,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -49,15 +51,29 @@ import {
   reativarMalote,
 } from '@/services/malotes'
 import { listarLojas } from '@/services/lojas'
-import type { Malote, Loja } from '@/types/database'
-import { SITUACOES_MALOTE, SituacaoMalote, formatarData } from '@/lib/formatters'
+import { buscarNomesUsuarios } from '@/services/nomesUsuarios'
+import type { Malote, Loja, Volume } from '@/types/database'
+import { SITUACOES_MALOTE, SituacaoMalote, formatarDataHora } from '@/lib/formatters'
 import pb from '@/lib/pocketbase/client'
 import { getErrorMessage } from '@/lib/pocketbase/errors'
 import { toast } from '@/hooks/use-toast'
 
+interface InfoUsoMalote {
+  volumeAtual?: Volume
+  nomeResponsavel?: string
+  historicoLacres: {
+    id: string
+    lacre: string
+    data: string
+    volumeId?: string
+    responsavel?: string
+  }[]
+}
+
 export default function Malotes() {
   const [malotes, setMalotes] = useState<Malote[]>([])
   const [lojas, setLojas] = useState<Loja[]>([])
+  const [infoUso, setInfoUso] = useState<Record<string, InfoUsoMalote>>({})
   const [isLoading, setIsLoading] = useState(true)
   const [busca, setBusca] = useState('')
   const [filtroSituacao, setFiltroSituacao] = useState<string>('todos')
@@ -87,6 +103,88 @@ export default function Malotes() {
       ])
       setMalotes(malotesData)
       setLojas(lojasData)
+
+      // Carregar volumes que usam malotes e histórico da coleção
+      try {
+        const [volumes, historico] = await Promise.all([
+          pb.collection('volumes').getFullList<Volume>({
+            filter: 'tipo = "malote"',
+            sort: '-created',
+            expand: 'loja,criado_por',
+          }),
+          pb.collection('historico').getFullList({
+            filter: 'malote != null || lacre != ""',
+            sort: '-created',
+            expand: 'usuario,malote',
+          }),
+        ])
+
+        // Coletar user IDs
+        const userIds = new Set<string>()
+        for (const v of volumes) {
+          if (v.responsavel_atual) userIds.add(v.responsavel_atual)
+          if (v.criado_por) userIds.add(v.criado_por)
+        }
+        for (const h of historico) {
+          if (h.usuario) userIds.add(h.usuario)
+        }
+        const mapaNomes = userIds.size > 0 ? await buscarNomesUsuarios(Array.from(userIds)) : {}
+
+        const mapaUso: Record<string, InfoUsoMalote> = {}
+        for (const m of malotesData) {
+          // Volume atual em uso (não cancelado e não aberto pelo gestor)
+          const volAtual = volumes.find(
+            (v) =>
+              v.malote === m.id &&
+              v.situacao !== 'cancelado' &&
+              v.situacao !== 'aberto_pelo_gestor',
+          )
+
+          // Histórico de lacres usados neste malote
+          const lacresSet = new Set<string>()
+          const listaLacres: InfoUsoMalote['historicoLacres'] = []
+
+          // Lacres dos volumes deste malote
+          for (const v of volumes.filter((vol) => vol.malote === m.id)) {
+            if (v.lacre && !lacresSet.has(v.lacre)) {
+              lacresSet.add(v.lacre)
+              listaLacres.push({
+                id: v.id,
+                lacre: v.lacre,
+                data: v.created,
+                volumeId: v.id,
+                responsavel: v.expand?.criado_por?.name || mapaNomes[v.criado_por] || '—',
+              })
+            }
+          }
+
+          // Lacres do histórico associados ao malote
+          for (const h of historico.filter((hist) => hist.malote === m.id)) {
+            if (h.lacre && !lacresSet.has(h.lacre)) {
+              lacresSet.add(h.lacre)
+              listaLacres.push({
+                id: h.id,
+                lacre: h.lacre,
+                data: h.created,
+                responsavel: h.expand?.usuario?.name || mapaNomes[h.usuario] || '—',
+              })
+            }
+          }
+
+          const respId = volAtual?.responsavel_atual || volAtual?.criado_por
+          const nomeResp = respId ? mapaNomes[respId] : undefined
+
+          mapaUso[m.id] = {
+            volumeAtual: volAtual,
+            nomeResponsavel: nomeResp,
+            historicoLacres: listaLacres,
+          }
+        }
+
+        setInfoUso(mapaUso)
+      } catch (errUso) {
+        console.warn('Erro ao carregar dados de uso dos malotes:', errUso)
+      }
     } catch (err) {
       console.error(err)
       toast({
@@ -181,7 +279,7 @@ export default function Malotes() {
           codigo: codigo.trim().toUpperCase(),
           loja: lojaId,
           descricao: descricao.trim(),
-          situacao: 'disponivel', // Malote novo nasce Disponível
+          situacao: 'disponivel',
         })
         toast({
           title: 'Malote cadastrado',
@@ -216,14 +314,12 @@ export default function Malotes() {
     setIsToggling(true)
     try {
       if (confirmToggleMalote.situacao === 'inativo') {
-        // Reativação: sempre volta para 'disponivel'
         await reativarMalote(confirmToggleMalote.id)
         toast({
           title: 'Malote reativado',
           description: `O malote ${confirmToggleMalote.codigo} voltou para a situação "Disponível".`,
         })
       } else {
-        // Desativação: define situação 'inativo'
         await desativarMalote(confirmToggleMalote.id)
         toast({
           title: 'Malote desativado',
@@ -253,12 +349,14 @@ export default function Malotes() {
   })
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-6 animate-fade-in pb-12">
       {/* Cabeçalho */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-[#173A5F]">Malotes</h1>
-          <p className="text-sm text-[#5B6675]">Cadastro de malotes reutilizáveis lacrados</p>
+          <p className="text-sm text-[#5B6675]">
+            Cadastro de malotes reutilizáveis, lacres atuais, custódia e histórico de lacres
+          </p>
         </div>
 
         <Button
@@ -345,17 +443,20 @@ export default function Malotes() {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {malotesFiltrados.map((m) => {
             const configSituacao =
               SITUACOES_MALOTE[m.situacao as SituacaoMalote] || SITUACOES_MALOTE.disponivel
+            const uso = infoUso[m.id]
+            const lacreAtual = uso?.volumeAtual?.lacre
+            const respNome = uso?.nomeResponsavel
 
             return (
               <div
                 key={m.id}
-                className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-sm flex flex-col justify-between gap-4 transition-all hover:shadow-md"
+                className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-col justify-between gap-4 transition-all hover:shadow-md"
               >
-                <div>
+                <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-3">
                       <div className="w-11 h-11 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center flex-shrink-0">
@@ -385,10 +486,62 @@ export default function Malotes() {
                   </div>
 
                   {m.descricao && (
-                    <p className="text-xs text-[#5B6675] mt-3 bg-slate-50 p-2.5 rounded-xl border border-slate-100 italic">
+                    <p className="text-xs text-[#5B6675] bg-slate-50 p-2.5 rounded-xl border border-slate-100 italic">
                       "{m.descricao}"
                     </p>
                   )}
+
+                  {/* Lacre atual e Com quem está */}
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 space-y-1.5 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[#5B6675] flex items-center gap-1.5">
+                        <Lock className="w-3.5 h-3.5 text-amber-600" /> Lacre atual:
+                      </span>
+                      <strong className="font-mono text-[#173A5F]">
+                        {lacreAtual ? lacreAtual : 'Nenhum lacre ativo'}
+                      </strong>
+                    </div>
+
+                    <div className="flex items-center justify-between">
+                      <span className="text-[#5B6675] flex items-center gap-1.5">
+                        <User className="w-3.5 h-3.5 text-blue-600" /> Com quem está:
+                      </span>
+                      <strong className="text-[#173A5F]">
+                        {respNome
+                          ? respNome
+                          : m.situacao === 'disponivel'
+                            ? 'Na loja (livre)'
+                            : '—'}
+                      </strong>
+                    </div>
+                  </div>
+
+                  {/* Histórico de lacres usados */}
+                  <div>
+                    <h4 className="text-xs font-bold text-[#173A5F] flex items-center gap-1.5 mb-1.5">
+                      <History className="w-3.5 h-3.5 text-slate-400" />
+                      Histórico de lacres utilizados:
+                    </h4>
+                    {uso && uso.historicoLacres.length > 0 ? (
+                      <div className="space-y-1 max-h-28 overflow-y-auto pr-1">
+                        {uso.historicoLacres.map((hl) => (
+                          <div
+                            key={hl.id}
+                            className="flex items-center justify-between text-[11px] bg-white p-2 rounded-lg border border-slate-100"
+                          >
+                            <span className="font-mono font-bold text-[#173A5F]">{hl.lacre}</span>
+                            <span className="text-[#5B6675]">
+                              {formatarDataHora(hl.data)} • {hl.responsavel}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-[11px] text-[#5B6675] italic">
+                        Nenhum lacre anterior registrado.
+                      </p>
+                    )}
+                  </div>
                 </div>
 
                 {/* Ações */}
@@ -422,7 +575,7 @@ export default function Malotes() {
         </div>
       )}
 
-      {/* Modal / Bottom-Sheet de Cadastro e Edição */}
+      {/* Modal de Cadastro e Edição */}
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
         <DialogContent className="sm:max-w-md bg-white rounded-2xl p-6">
           <DialogHeader>
@@ -442,7 +595,6 @@ export default function Malotes() {
           )}
 
           <form onSubmit={handleSalvar} className="space-y-4 pt-1">
-            {/* Código (único) */}
             <div>
               <Label htmlFor="codigo" className="text-sm font-semibold text-[#1C2430] mb-1 block">
                 Código do Malote * (mesmo da etiqueta)
@@ -464,7 +616,6 @@ export default function Malotes() {
               )}
             </div>
 
-            {/* Loja de Origem */}
             <div>
               <Label className="text-sm font-semibold text-[#1C2430] mb-1 block">
                 Loja a que pertence *
@@ -493,7 +644,6 @@ export default function Malotes() {
               )}
             </div>
 
-            {/* Situação (visível na edição) */}
             {editingMalote && (
               <div>
                 <Label className="text-sm font-semibold text-[#1C2430] mb-1 block">
@@ -522,7 +672,6 @@ export default function Malotes() {
               </div>
             )}
 
-            {/* Descrição opcional */}
             <div>
               <Label
                 htmlFor="descricao"
@@ -571,7 +720,7 @@ export default function Malotes() {
         </DialogContent>
       </Dialog>
 
-      {/* Diálogo de Confirmação para Desativar / Reativar Malote */}
+      {/* Confirmação Desativar / Reativar */}
       <AlertDialog
         open={!!confirmToggleMalote}
         onOpenChange={(open) => !open && setConfirmToggleMalote(null)}

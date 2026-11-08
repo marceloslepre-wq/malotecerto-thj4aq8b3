@@ -21,6 +21,9 @@ import Lojas from './pages/Lojas'
 import Usuarios from './pages/Usuarios'
 import Malotes from './pages/Malotes'
 import Perfil from './pages/Perfil'
+import OndeEstaoOsVolumes from './pages/OndeEstaoOsVolumes'
+import EntregasGestor from './pages/EntregasGestor'
+import HistoricoGestor from './pages/HistoricoGestor'
 import FechamentoNovo from './pages/FechamentoNovo'
 import MeusVolumes from './pages/MeusVolumes'
 import EntregarVolumes from './pages/EntregarVolumes'
@@ -98,6 +101,30 @@ const App = () => (
             />
 
             {/* Rotas exclusivas do Gestor */}
+            <Route
+              path="/onde-estao-os-volumes"
+              element={
+                <ProtectedRoute permitirApenasGestor>
+                  <OndeEstaoOsVolumes />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/gestor/entregas"
+              element={
+                <ProtectedRoute permitirApenasGestor>
+                  <EntregasGestor />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/historico"
+              element={
+                <ProtectedRoute permitirApenasGestor>
+                  <HistoricoGestor />
+                </ProtectedRoute>
+              }
+            />
             <Route
               path="/lojas"
               element={
