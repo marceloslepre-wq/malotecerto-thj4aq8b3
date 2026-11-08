@@ -16,9 +16,11 @@ import { useToast } from '@/hooks/use-toast'
 import { formatarMoeda } from '@/lib/formatters'
 import { salvarFechamento, type VolumeInput } from '@/services/volumes'
 import { listarMalotes } from '@/services/malotes'
+import { buscarNomesUsuarios } from '@/services/nomesUsuarios'
 import { getErrorMessage } from '@/lib/pocketbase/errors'
 import { IdentificacaoVolume } from '@/components/IdentificacaoVolume'
-import type { Malote, Loja, UserRecord } from '@/types/database'
+import type { Malote, Loja, UserRecord, Volume } from '@/types/database'
+import { AlertCircle } from 'lucide-react'
 
 const dataHoje = () => new Date().toISOString().slice(0, 10)
 
@@ -140,6 +142,9 @@ export default function FechamentoNovo() {
 
   // Malotes disponíveis da loja do usuário
   const [malotes, setMalotes] = useState<Malote[]>([])
+  const [malotesEmUso, setMalotesEmUso] = useState<{ malote: Malote; responsavelNome: string }[]>(
+    [],
+  )
   const [carregandoMalotes, setCarregandoMalotes] = useState(false)
   const [previewFotoSheet, setPreviewFotoSheet] = useState<string | null>(null)
 
@@ -208,11 +213,72 @@ export default function FechamentoNovo() {
 
   useEffect(() => {
     if (!sheetAberto || !lojaId) return
+    let ativo = true
     setCarregandoMalotes(true)
-    listarMalotes('disponivel')
-      .then((todos) => setMalotes(todos.filter((m) => m.loja === lojaId)))
-      .catch(() => setMalotes([]))
-      .finally(() => setCarregandoMalotes(false))
+
+    const carregarMalotesDaLoja = async () => {
+      try {
+        const [disponiveis, emUso] = await Promise.all([
+          listarMalotes('disponivel'),
+          listarMalotes('em_uso'),
+        ])
+        if (!ativo) return
+
+        const disponiveisLoja = disponiveis.filter((m) => m.loja === lojaId)
+        const emUsoLoja = emUso.filter((m) => m.loja === lojaId)
+
+        setMalotes(disponiveisLoja)
+
+        // Se há malotes em uso na loja, busca volumes ativos e responsáveis
+        if (emUsoLoja.length > 0) {
+          try {
+            const volumesEmUso = await pb.collection('volumes').getFullList<Volume>({
+              filter: `(tipo = "malote_lacre" || tipo = "malote") && situacao != "cancelado" && situacao != "aberto_pelo_gestor"`,
+              sort: '-created',
+              expand: 'criado_por,responsavel_atual',
+            })
+            if (!ativo) return
+
+            const userIds = new Set<string>()
+            for (const v of volumesEmUso) {
+              if (v.responsavel_atual) userIds.add(v.responsavel_atual)
+              if (v.criado_por) userIds.add(v.criado_por)
+            }
+            const mapaNomes = userIds.size > 0 ? await buscarNomesUsuarios(Array.from(userIds)) : {}
+
+            const listaEmUsoComResp = emUsoLoja.map((m) => {
+              const vol = volumesEmUso.find((v) => v.malote === m.id)
+              const respId = vol?.responsavel_atual || vol?.criado_por
+              const nome = respId ? mapaNomes[respId] : '—'
+              return {
+                malote: m,
+                responsavelNome: nome || '—',
+              }
+            })
+
+            if (ativo) setMalotesEmUso(listaEmUsoComResp)
+          } catch {
+            if (ativo) {
+              setMalotesEmUso(emUsoLoja.map((m) => ({ malote: m, responsavelNome: '—' })))
+            }
+          }
+        } else {
+          setMalotesEmUso([])
+        }
+      } catch {
+        if (ativo) {
+          setMalotes([])
+          setMalotesEmUso([])
+        }
+      } finally {
+        if (ativo) setCarregandoMalotes(false)
+      }
+    }
+
+    carregarMalotesDaLoja()
+    return () => {
+      ativo = false
+    }
   }, [sheetAberto, lojaId])
 
   const adicionarVolume = (dados: VolumeForm) => {
@@ -470,7 +536,7 @@ export default function FechamentoNovo() {
                     <div className="flex items-center gap-2 h-12 px-4 rounded-xl bg-slate-50 border border-slate-200 text-sm text-[#5B6675]">
                       <Loader2 className="w-4 h-4 animate-spin" /> Carregando malotes...
                     </div>
-                  ) : (
+                  ) : malotes.length > 0 ? (
                     <select
                       id="malote"
                       className="h-12 w-full rounded-xl border border-input bg-background px-3 text-sm"
@@ -484,6 +550,42 @@ export default function FechamentoNovo() {
                         </option>
                       ))}
                     </select>
+                  ) : (
+                    <div className="p-3.5 rounded-xl bg-slate-100/90 border border-slate-200 space-y-2">
+                      <p className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+                        <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                        Nenhum malote disponível nesta loja
+                      </p>
+                      {malotesEmUso.length > 0 ? (
+                        <div className="space-y-1.5 pt-1">
+                          <p className="text-[11px] font-medium text-slate-500">
+                            Malotes em uso no momento:
+                          </p>
+                          <ul className="space-y-1">
+                            {malotesEmUso.map(({ malote: mUso, responsavelNome }) => (
+                              <li
+                                key={mUso.id}
+                                className="flex items-center justify-between text-xs bg-slate-200/60 rounded-lg px-2.5 py-1.5 text-slate-600"
+                              >
+                                <span className="font-mono font-semibold text-slate-700">
+                                  {mUso.codigo}
+                                </span>
+                                <span className="text-[11px] text-slate-500">
+                                  Com quem está:{' '}
+                                  <strong className="text-slate-700 font-medium">
+                                    {responsavelNome}
+                                  </strong>
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ) : (
+                        <p className="text-[11px] text-slate-500">
+                          Não há malotes cadastrados ou ativos para esta loja.
+                        </p>
+                      )}
+                    </div>
                   )}
                   {form.formState.errors.malote && (
                     <p className="text-xs text-red-600">{form.formState.errors.malote.message}</p>

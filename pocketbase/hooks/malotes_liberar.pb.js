@@ -1,20 +1,21 @@
 /**
- * Endpoint customizado: POST /backend/v1/malotes/liberar
- * Abre e libera um malote que está com o gestor.
+ * Endpoint customizado: POST /backend/v1/volumes/{id}/liberar-malote
+ * e POST /backend/v1/malotes/liberar
+ *
+ * Abre o malote que está "Com o gestor" e libera o malote para nova utilização.
  *
  * Regras:
- * - Autenticado com papel == 'gestor'
- * - Confere PIN do Gestor
- * - Recebe volume_id
- * - O volume DEVE ser tipo == 'malote_lacre'
- * - O volume DEVE estar em situacao == 'com_gestor'
- * - O volume passa a situacao = 'aberto_pelo_gestor'
- * - O lacre do volume é registrado como usado (em lacres_usados)
- * - O malote físico volta para situacao = 'disponivel' para a loja
+ * - Apenas usuário com papel "gestor"
+ * - Confirmação via PIN de 4 dígitos do gestor autenticado
+ * - O volume deve ser do tipo "malote_lacre"
+ * - O volume deve estar na situação "com_gestor"
+ * - volume.situacao passa para 'aberto_pelo_gestor'
+ * - malote.situacao passa para 'disponivel'
+ * - Grava lacre em lacres_usados (caso não esteja lá)
  * - Grava histórico da ação 'liberacao_malote'
  */
 
-routerAdd('POST', '/backend/v1/malotes/liberar', (e) => {
+function handleLiberarMalote(e) {
   function jsonErro(status, mensagem) {
     return e.json(status, {
       code: status,
@@ -35,7 +36,12 @@ routerAdd('POST', '/backend/v1/malotes/liberar', (e) => {
     }
 
     const body = e.requestInfo().body || {}
-    const volumeId = (body.volume_id || '').toString().trim()
+    let pathVolId = ''
+    try {
+      pathVolId = (e.request.pathValue('id') || '').toString().trim()
+    } catch (_) {}
+
+    const volumeId = pathVolId || (body.volume_id || '').toString().trim()
     const pin = (body.pin || '').toString().trim()
 
     if (!volumeId) {
@@ -119,4 +125,7 @@ routerAdd('POST', '/backend/v1/malotes/liberar', (e) => {
     const msg = err && err.message ? err.message : 'Erro ao liberar o malote.'
     return jsonErro(400, msg)
   }
-})
+}
+
+routerAdd('POST', '/backend/v1/malotes/liberar', handleLiberarMalote)
+routerAdd('POST', '/backend/v1/volumes/{id}/liberar-malote', handleLiberarMalote)

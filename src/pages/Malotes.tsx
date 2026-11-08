@@ -13,6 +13,8 @@ import {
   Lock,
   User,
   History,
+  Unlock,
+  KeyRound,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -52,25 +54,34 @@ import {
 } from '@/services/malotes'
 import { listarLojas } from '@/services/lojas'
 import { buscarNomesUsuarios } from '@/services/nomesUsuarios'
+import { liberarMaloteComPin } from '@/services/liberacaoMalote'
+import { useAuth } from '@/context/AuthContext'
 import type { Malote, Loja, Volume } from '@/types/database'
 import { SITUACOES_MALOTE, SituacaoMalote, formatarDataHora } from '@/lib/formatters'
 import pb from '@/lib/pocketbase/client'
 import { getErrorMessage } from '@/lib/pocketbase/errors'
 import { toast } from '@/hooks/use-toast'
 
+interface ItemHistoricoLacre {
+  id: string
+  lacre: string
+  data: string
+  dataAbertura?: string
+  responsavel?: string
+  quemAbriu?: string
+  volumeId?: string
+}
+
 interface InfoUsoMalote {
   volumeAtual?: Volume
   nomeResponsavel?: string
-  historicoLacres: {
-    id: string
-    lacre: string
-    data: string
-    volumeId?: string
-    responsavel?: string
-  }[]
+  historicoLacres: ItemHistoricoLacre[]
 }
 
 export default function Malotes() {
+  const { user } = useAuth()
+  const isGestor = user?.role === 'gestor'
+
   const [malotes, setMalotes] = useState<Malote[]>([])
   const [lojas, setLojas] = useState<Loja[]>([])
   const [infoUso, setInfoUso] = useState<Record<string, InfoUsoMalote>>({})
@@ -95,6 +106,15 @@ export default function Malotes() {
   const [confirmToggleMalote, setConfirmToggleMalote] = useState<Malote | null>(null)
   const [isToggling, setIsToggling] = useState(false)
 
+  // Diálogo de Abrir e Liberar Malote (Gestor)
+  const [maloteParaLiberar, setMaloteParaLiberar] = useState<{
+    malote: Malote
+    volume: Volume
+  } | null>(null)
+  const [pinLiberacao, setPinLiberacao] = useState('')
+  const [erroPinLiberacao, setErroPinLiberacao] = useState<string | null>(null)
+  const [liberando, setLiberando] = useState(false)
+
   const carregarDados = useCallback(async () => {
     try {
       const [malotesData, lojasData] = await Promise.all([
@@ -108,13 +128,13 @@ export default function Malotes() {
       try {
         const [volumes, historico] = await Promise.all([
           pb.collection('volumes').getFullList<Volume>({
-            filter: 'tipo = "malote"',
+            filter: 'tipo = "malote_lacre" || tipo = "malote"',
             sort: '-created',
-            expand: 'loja,criado_por',
+            expand: 'loja,criado_por,responsavel_atual',
           }),
           pb.collection('historico').getFullList({
             filter: 'malote != null || lacre != ""',
-            sort: '-created',
+            sort: 'created',
             expand: 'usuario,malote',
           }),
         ])
@@ -132,44 +152,77 @@ export default function Malotes() {
 
         const mapaUso: Record<string, InfoUsoMalote> = {}
         for (const m of malotesData) {
+          // Volumes pertencentes a este malote
+          const volumesDoMalote = volumes.filter((v) => v.malote === m.id)
+
           // Volume atual em uso (não cancelado e não aberto pelo gestor)
-          const volAtual = volumes.find(
-            (v) =>
-              v.malote === m.id &&
-              v.situacao !== 'cancelado' &&
-              v.situacao !== 'aberto_pelo_gestor',
+          const volAtual = volumesDoMalote.find(
+            (v) => v.situacao !== 'cancelado' && v.situacao !== 'aberto_pelo_gestor',
           )
 
-          // Histórico de lacres usados neste malote
-          const lacresSet = new Set<string>()
-          const listaLacres: InfoUsoMalote['historicoLacres'] = []
+          // Histórico de lacres: agrupar por lacre para identificar quem lacrou (Caixa) e quem abriu (Gestor)
+          const lacresMap = new Map<string, ItemHistoricoLacre>()
 
-          // Lacres dos volumes deste malote
-          for (const v of volumes.filter((vol) => vol.malote === m.id)) {
-            if (v.lacre && !lacresSet.has(v.lacre)) {
-              lacresSet.add(v.lacre)
-              listaLacres.push({
+          // 1. Processar a partir dos volumes do malote
+          for (const v of volumesDoMalote) {
+            if (v.lacre) {
+              const lacreKey = v.lacre.trim().toUpperCase()
+              const quemLacrou = v.expand?.criado_por?.name || mapaNomes[v.criado_por] || '—'
+
+              lacresMap.set(lacreKey, {
                 id: v.id,
                 lacre: v.lacre,
                 data: v.created,
+                responsavel: quemLacrou,
                 volumeId: v.id,
-                responsavel: v.expand?.criado_por?.name || mapaNomes[v.criado_por] || '—',
               })
             }
           }
 
-          // Lacres do histórico associados ao malote
-          for (const h of historico.filter((hist) => hist.malote === m.id)) {
-            if (h.lacre && !lacresSet.has(h.lacre)) {
-              lacresSet.add(h.lacre)
-              listaLacres.push({
+          // 2. Processar eventos do histórico do malote para enriquecer ou adicionar lacres
+          const histDoMalote = historico.filter((h) => h.malote === m.id)
+          for (const h of histDoMalote) {
+            const lacreNum = (h.lacre || '').trim()
+            if (!lacreNum) continue
+            const lacreKey = lacreNum.toUpperCase()
+
+            let item = lacresMap.get(lacreKey)
+            if (!item) {
+              item = {
                 id: h.id,
-                lacre: h.lacre,
+                lacre: lacreNum,
                 data: h.created,
-                responsavel: h.expand?.usuario?.name || mapaNomes[h.usuario] || '—',
-              })
+              }
+              lacresMap.set(lacreKey, item)
+            }
+
+            const nomeUsuario = h.expand?.usuario?.name || mapaNomes[h.usuario] || ''
+
+            if (h.acao === 'cadastro_volume') {
+              if (nomeUsuario && (!item.responsavel || item.responsavel === '—')) {
+                item.responsavel = nomeUsuario
+              }
+              if (h.created) {
+                item.data = h.created
+              }
+            } else if (
+              h.acao === 'liberacao_malote' ||
+              h.acao === 'abertura_malote' ||
+              (h.detalhes &&
+                (h.detalhes.toLowerCase().includes('liberado') ||
+                  h.detalhes.toLowerCase().includes('aberto')))
+            ) {
+              if (nomeUsuario) {
+                item.quemAbriu = nomeUsuario
+              }
+              item.dataAbertura = h.created
             }
           }
+
+          // Ordenar decrescente pela data mais recente
+          const listaLacres = Array.from(lacresMap.values()).sort(
+            (a, b) => new Date(b.data).getTime() - new Date(a.data).getTime(),
+          )
 
           const respId = volAtual?.responsavel_atual || volAtual?.criado_por
           const nomeResp = respId ? mapaNomes[respId] : undefined
@@ -200,13 +253,16 @@ export default function Malotes() {
   useEffect(() => {
     carregarDados()
 
-    // Realtime SSE para malotes
-    const unsubPromise = pb.collection('malotes').subscribe('*', () => {
+    const unsubMalotes = pb.collection('malotes').subscribe('*', () => {
+      carregarDados()
+    })
+    const unsubVolumes = pb.collection('volumes').subscribe('*', () => {
       carregarDados()
     })
 
     return () => {
-      unsubPromise.then((unsub) => unsub()).catch(() => {})
+      unsubMalotes.then((unsub) => unsub()).catch(() => {})
+      unsubVolumes.then((unsub) => unsub()).catch(() => {})
     }
   }, [carregarDados])
 
@@ -243,7 +299,6 @@ export default function Malotes() {
       errors.lojaId = 'Selecione a loja a que pertence o malote.'
     }
 
-    // Regra: se o malote está inativo, não pode ir para em_uso diretamente
     if (editingMalote && editingMalote.situacao === 'inativo' && situacao === 'em_uso') {
       errors.situacao =
         'Malote inativo não pode ir direto para "Em uso". Reative-o como Disponível primeiro.'
@@ -336,6 +391,32 @@ export default function Malotes() {
       })
     } finally {
       setIsToggling(false)
+    }
+  }
+
+  const handleExecutarLiberacao = async () => {
+    if (!maloteParaLiberar) return
+    if (!pinLiberacao || pinLiberacao.length < 4) {
+      setErroPinLiberacao('Digite o seu PIN de 4 a 6 dígitos.')
+      return
+    }
+
+    setLiberando(true)
+    setErroPinLiberacao(null)
+    try {
+      const res = await liberarMaloteComPin(maloteParaLiberar.volume.id, pinLiberacao)
+      toast({
+        title: 'Malote liberado!',
+        description: res.mensagem || 'Malote liberado com sucesso e disponível para uso.',
+      })
+      setMaloteParaLiberar(null)
+      setPinLiberacao('')
+      await carregarDados()
+    } catch (err) {
+      const msg = getErrorMessage(err)
+      setErroPinLiberacao(msg)
+    } finally {
+      setLiberando(false)
     }
   }
 
@@ -450,6 +531,12 @@ export default function Malotes() {
             const uso = infoUso[m.id]
             const lacreAtual = uso?.volumeAtual?.lacre
             const respNome = uso?.nomeResponsavel
+            const volAtual = uso?.volumeAtual
+            const podeLiberarPeloGestor =
+              isGestor &&
+              m.situacao === 'em_uso' &&
+              volAtual &&
+              (volAtual.situacao === 'com_gestor' || volAtual.responsavel_atual === user?.id)
 
             return (
               <div
@@ -516,6 +603,31 @@ export default function Malotes() {
                     </div>
                   </div>
 
+                  {/* Botão de liberação direta se o malote estiver em uso com o Gestor */}
+                  {podeLiberarPeloGestor && (
+                    <div className="p-3 rounded-xl bg-amber-50/80 border border-amber-200/80 flex items-center justify-between gap-2">
+                      <div className="text-xs text-amber-900 leading-tight">
+                        <p className="font-semibold">Volume sob custódia do Gestor</p>
+                        <p className="text-[11px] text-amber-800">
+                          Abra o malote e devolva-o para uso.
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => {
+                          setMaloteParaLiberar({ malote: m, volume: volAtual! })
+                          setPinLiberacao('')
+                          setErroPinLiberacao(null)
+                        }}
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg h-9 px-3 text-xs font-semibold shrink-0 gap-1.5 press-pop shadow-sm"
+                      >
+                        <Unlock className="w-3.5 h-3.5" />
+                        Abrir e liberar malote
+                      </Button>
+                    </div>
+                  )}
+
                   {/* Histórico de lacres usados */}
                   <div>
                     <h4 className="text-xs font-bold text-[#173A5F] flex items-center gap-1.5 mb-1.5">
@@ -523,16 +635,37 @@ export default function Malotes() {
                       Histórico de lacres utilizados:
                     </h4>
                     {uso && uso.historicoLacres.length > 0 ? (
-                      <div className="space-y-1 max-h-28 overflow-y-auto pr-1">
+                      <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
                         {uso.historicoLacres.map((hl) => (
                           <div
                             key={hl.id}
-                            className="flex items-center justify-between text-[11px] bg-white p-2 rounded-lg border border-slate-100"
+                            className="text-[11px] bg-white p-2.5 rounded-xl border border-slate-100 shadow-2xs space-y-1"
                           >
-                            <span className="font-mono font-bold text-[#173A5F]">{hl.lacre}</span>
-                            <span className="text-[#5B6675]">
-                              {formatarDataHora(hl.data)} • {hl.responsavel}
-                            </span>
+                            <div className="flex items-center justify-between">
+                              <span className="font-mono font-bold text-[#173A5F] flex items-center gap-1">
+                                <Lock className="w-3 h-3 text-amber-600" />
+                                {hl.lacre}
+                              </span>
+                              <span className="text-[10px] text-slate-400">
+                                {formatarDataHora(hl.data)}
+                              </span>
+                            </div>
+                            <div className="flex flex-col gap-0.5 text-[#5B6675] text-[11px]">
+                              <div>
+                                <span className="font-medium text-slate-700">Lacrado por:</span>{' '}
+                                {hl.responsavel || '—'}
+                              </div>
+                              {hl.quemAbriu && (
+                                <div className="text-emerald-700 font-medium">
+                                  <span>Aberto por:</span> {hl.quemAbriu}
+                                  {hl.dataAbertura && (
+                                    <span className="text-[10px] text-emerald-600 font-normal ml-1">
+                                      ({formatarDataHora(hl.dataAbertura)})
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+                            </div>
                           </div>
                         ))}
                       </div>
@@ -770,6 +903,97 @@ export default function Malotes() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Modal de Abrir e Liberar Malote com PIN */}
+      <Dialog
+        open={!!maloteParaLiberar}
+        onOpenChange={(open) => {
+          if (!open) {
+            setMaloteParaLiberar(null)
+            setPinLiberacao('')
+            setErroPinLiberacao(null)
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-md bg-white rounded-2xl p-6">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-bold text-[#173A5F] flex items-center gap-2">
+              <Unlock className="w-5 h-5 text-emerald-600" />
+              Abrir e Liberar Malote {maloteParaLiberar?.malote.codigo}
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#5B6675]">
+              Ao abrir o malote, o lacre atual{' '}
+              <strong className="font-mono text-slate-800">
+                {maloteParaLiberar?.volume.lacre}
+              </strong>{' '}
+              será rompido e o malote voltará à situação <strong>"Disponível"</strong> para a loja.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 pt-2">
+            <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 space-y-1">
+              <p className="font-semibold">Atenção:</p>
+              <p>
+                Confira o conteúdo físico antes de romper o lacre e confirmar com seu PIN de Gestor.
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label
+                htmlFor="pin_liberacao"
+                className="text-sm font-semibold text-[#1C2430] flex items-center gap-1.5"
+              >
+                <KeyRound className="w-4 h-4 text-[#173A5F]" />
+                PIN de confirmação do Gestor *
+              </Label>
+              <Input
+                id="pin_liberacao"
+                type="password"
+                inputMode="numeric"
+                maxLength={6}
+                placeholder="Digite seu PIN (4 a 6 dígitos)"
+                value={pinLiberacao}
+                onChange={(e) => {
+                  setPinLiberacao(e.target.value.replace(/\D/g, ''))
+                  setErroPinLiberacao(null)
+                }}
+                className="h-12 rounded-xl text-center text-lg font-mono tracking-widest border-slate-300 focus-visible:ring-[#173A5F]"
+                autoFocus
+              />
+              {erroPinLiberacao && (
+                <p className="text-xs text-red-600 font-medium">{erroPinLiberacao}</p>
+              )}
+            </div>
+          </div>
+
+          <DialogFooter className="pt-3 gap-2 sm:gap-0">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setMaloteParaLiberar(null)}
+              disabled={liberando}
+              className="h-12 rounded-xl border-slate-200"
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              onClick={handleExecutarLiberacao}
+              disabled={liberando || pinLiberacao.length < 4}
+              className="h-12 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold press-pop"
+            >
+              {liberando ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Liberando...
+                </>
+              ) : (
+                'Confirmar e Liberar Malote'
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
