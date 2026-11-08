@@ -1,162 +1,234 @@
-// Rota protegida: POST /backend/v1/entregas/{id}/confirmar
-// Confirmação dupla: PIN de quem RECEBE, marca cada volume como
-// recebido ou recusado (com motivo), grava data/hora e atualiza os volumes.
-routerAdd(
-  'POST',
-  '/backend/v1/entregas/{id}/confirmar',
-  (e) => {
-    const auth = e.auth
-    if (!auth || auth.id === '') {
-      throw new ForbiddenError('Faça login para confirmar a entrega.')
+/**
+ * Endpoint customizado: POST /backend/v1/entregas/:id/confirmar
+ * Confirmar o recebimento dos volumes pelo usuário de destino.
+ *
+ * Regras:
+ * - Autenticado
+ * - O usuário autenticado DEVE ser o recebedor da entrega (recebeu_por)
+ * - Confere o PIN do recebedor
+ * - Todos os volumes da entrega devem ter resultado informado (recebido ou recusado)
+ * - Para cada volume recebido:
+ *     - se tipo == 'malote_lacre', confere o lacre digitado contra o gravado no volume
+ *     - atualiza situacao para 'com_motorista' / 'com_financeiro' / 'concluido'
+ *     - atualiza responsavel_atual para o recebedor
+ *     - limpa entrega_atual
+ *     - se malote_lacre, grava lacre em lacres_usados e atualiza malote.situacao para 'em_uso'
+ * - Para cada volume recusado:
+ *     - exige motivo (opcao e, se 'outro', texto)
+ *     - devolve volume para responsavel_atual anterior (quem entregou)
+ *     - situacao passa a 'divergencia'
+ *     - limpa entrega_atual
+ *     - se malote, libera malote (disponivel) e NÃO grava lacre em lacres_usados
+ * - Marca a entrega como 'confirmada' com timestamp confirmado_em
+ *
+ * PocketBase v0.23+:
+ * - Rota custom: routerAdd recebe (e)
+ * - Path param obtido via: e.request.pathValue("id")
+ * - Auth do usuário: e.auth
+ * - JSON body: e.requestInfo().body
+ */
+
+routerAdd('POST', '/backend/v1/entregas/{id}/confirmar', (e) => {
+  // Helpers isolados dentro do handler para não quebrar deploy
+  function jsonErro(status, mensagem) {
+    return e.json(status, {
+      code: status,
+      message: mensagem,
+      data: {},
+    })
+  }
+
+  try {
+    const authUser = e.auth
+    if (!authUser) {
+      return jsonErro(401, 'Usuário não autenticado.')
     }
 
-    const body = e.requestInfo().body
-    const pin = String(body.pin || '').trim()
-    if (!pin) throw new BadRequestError('Informe seu PIN para confirmar o recebimento.')
-    if (pin !== auth.getString('pin')) {
-      throw new BadRequestError('PIN incorreto.')
+    const id = e.request.pathValue('id') || ''
+    if (!id) {
+      return jsonErro(400, 'Identificador da entrega não fornecido na URL.')
     }
 
-    const id = e.request.getPathValue('id')
+    // 1. Busca a entrega
     let entrega
     try {
       entrega = $app.findRecordById('entregas', id)
     } catch (_) {
-      throw new NotFoundError('Entrega não encontrada.')
+      return jsonErro(404, 'Entrega não encontrada.')
     }
 
+    // 2. Validações de estado e permissão
     if (entrega.getString('situacao') !== 'aguardando') {
-      throw new BadRequestError('Esta entrega já foi processada.')
-    }
-    if (entrega.getString('recebeu_por') !== auth.id) {
-      throw new ForbiddenError('Somente o destinatário desta entrega pode confirmá-la.')
+      return jsonErro(400, 'Esta entrega já foi finalizada ou cancelada.')
     }
 
-    // Itens: [{ volume, resultado: 'recebido'|'recusado', motivo_opcao, motivo_texto, lacre_digitado }]
-    const itens = Array.isArray(body.itens) ? body.itens : []
-    if (itens.length === 0) {
-      throw new BadRequestError('Nenhum volume informado.')
+    if (entrega.getString('recebeu_por') !== authUser.id) {
+      return jsonErro(403, 'Esta entrega não é para você. Apenas o destinatário pode confirmar.')
     }
 
+    // 3. Lê o corpo da requisição
+    const body = e.requestInfo().body || {}
+    const pin = (body.pin || '').toString().trim()
+    const itensPayload = Array.isArray(body.itens) ? body.itens : []
+
+    // 4. Confere o PIN do recebedor
+    const pinCadastrado = authUser.getString('pin')
+    if (!pinCadastrado || pin !== pinCadastrado) {
+      return jsonErro(400, 'PIN incorreto. Verifique o seu PIN de 4 dígitos.')
+    }
+
+    // 5. Busca os itens da entrega
+    const itensBanco = $app.findRecordsByFilter(
+      'entrega_volumes',
+      "entrega = '" + id + "'",
+      'created',
+      500,
+      0,
+    )
+
+    if (itensBanco.length === 0) {
+      return jsonErro(400, 'Esta entrega não possui nenhum volume associado.')
+    }
+
+    // 6. Confere se todos os itens foram informados no payload
+    const mapaPayload = {}
+    for (let i = 0; i < itensPayload.length; i++) {
+      const it = itensPayload[i]
+      if (it && it.volume) {
+        mapaPayload[it.volume] = it
+      }
+    }
+
+    for (let i = 0; i < itensBanco.length; i++) {
+      const volId = itensBanco[i].getString('volume')
+      if (!mapaPayload[volId]) {
+        return jsonErro(400, 'Marque todos os volumes antes de confirmar.')
+      }
+    }
+
+    // 7. Mapeamento de situação do volume conforme o papel de destino
+    const papelDestino = entrega.getString('papel_destino')
+    let proximaSituacaoVolume = 'com_motorista'
+    if (papelDestino === 'motorista') {
+      proximaSituacaoVolume = 'com_motorista'
+    } else if (papelDestino === 'financeiro') {
+      proximaSituacaoVolume = 'com_financeiro'
+    } else if (papelDestino === 'gestor') {
+      proximaSituacaoVolume = 'concluido'
+    }
+
+    const agora = new Date().toISOString().replace('T', ' ').replace('Z', '')
+    const lacresUsadosCol = $app.findCollectionByNameOrId('lacres_usados')
+
+    // 8. Processa dentro de transação
     $app.runInTransaction((txApp) => {
-      const registrosEV = txApp.findRecordsByFilter(
-        'entrega_volumes',
-        `entrega = "${id}"`,
-        '',
-        0,
-        0,
-      )
-      if (registrosEV.length !== itens.length) {
-        throw new BadRequestError(
-          'Marque todos os volumes antes de confirmar (recebido ou recusado).',
-        )
-      }
+      for (let i = 0; i < itensBanco.length; i++) {
+        const itemRegistro = itensBanco[i]
+        const volumeId = itemRegistro.getString('volume')
+        const dadosPayload = mapaPayload[volumeId] || {}
+        const resultado = dadosPayload.resultado === 'recusado' ? 'recusado' : 'recebido'
 
-      const agora = new Date().toISOString()
-      const novosSituacoes = {
-        motorista: 'com_motorista',
-        financeiro: 'no_cofre',
-        gestor: 'com_gestor',
-      }
-      const novaSituacao = novosSituacoes[entrega.getString('papel_destino')] || 'com_motorista'
-
-      for (const item of itens) {
-        const volumeId = String(item.volume || '')
-        const resultado = String(item.resultado || '')
-        const registroEV = registrosEV.find((r) => r.getString('volume') === volumeId)
-        if (!registroEV) {
-          throw new BadRequestError('Volume não pertence a esta entrega.')
-        }
-        if (!['recebido', 'recusado'].includes(resultado)) {
-          throw new BadRequestError('Resultado inválido para um dos volumes.')
-        }
-
-        let volume
-        try {
-          volume = txApp.findRecordById('volumes', volumeId)
-        } catch (_) {
-          throw new BadRequestError('Volume não encontrado.')
-        }
-        if (
-          volume.getString('situacao') !== 'em_entrega' ||
-          volume.getString('entrega_atual') !== id
-        ) {
-          throw new BadRequestError(
-            `${identificacao(volume)} não está mais aguardando confirmação.`,
-          )
-        }
+        const volume = txApp.findRecordById('volumes', volumeId)
+        const isMalote = volume.getString('tipo') === 'malote_lacre'
+        const lacreEsperado = volume.getString('lacre')
 
         if (resultado === 'recebido') {
-          // Malote: exige lacre digitado que confira com o cadastrado
-          if (volume.getString('tipo') === 'malote_lacre') {
-            const lacreDigitado = String(item.lacre_digitado || '').trim()
+          // Se for malote, confere lacre digitado
+          if (isMalote) {
+            const lacreDigitado = (dadosPayload.lacre_digitado || '').toString().trim()
             if (!lacreDigitado) {
-              throw new BadRequestError(
-                `${identificacao(volume)}: digite o número do lacre para marcar como recebido.`,
-              )
+              throw new Error('Informe o número do lacre para todos os malotes recebidos.')
             }
-            if (lacreDigitado !== volume.getString('lacre')) {
-              throw new BadRequestError('Número do lacre não confere.')
+            if (lacreDigitado !== lacreEsperado) {
+              throw new Error('Número do lacre não confere com o malote físico.')
+            }
+            itemRegistro.set('lacre_digitado', lacreDigitado)
+
+            // Registra em lacres_usados se não existir
+            try {
+              const lacreRec = new Record(lacresUsadosCol)
+              lacreRec.set('lacre', lacreDigitado)
+              lacreRec.set('volume', volumeId)
+              txApp.save(lacreRec)
+            } catch (_) {
+              // Lacre já registrado anteriormente
+            }
+
+            // Atualiza situação do malote para em_uso
+            const maloteId = volume.getString('malote')
+            if (maloteId) {
+              try {
+                const maloteRec = txApp.findRecordById('malotes', maloteId)
+                maloteRec.set('situacao', 'em_uso')
+                txApp.save(maloteRec)
+              } catch (_) {}
             }
           }
-          registroEV.set('resultado', 'recebido')
-          registroEV.set('lacre_digitado', String(item.lacre_digitado || ''))
-          registroEV.set('motivo_recusa_opcao', '')
-          registroEV.set('motivo_recusa_texto', '')
-          txApp.save(registroEV)
 
-          volume.set('responsavel_atual', auth.id)
-          volume.set('situacao', novaSituacao)
-          volume.set('entrega_atual', '')
-          txApp.save(volume)
+          // Volume aceito: atualiza para nova custódia
+          itemRegistro.set('resultado', 'recebido')
+          volume.set('situacao', proximaSituacaoVolume)
+          volume.set('responsavel_anterior', volume.getString('responsavel_atual'))
+          volume.set('responsavel_atual', authUser.id)
+          try {
+            volume.set('entrega_atual', '')
+          } catch (_) {}
         } else {
-          const opcao = String(item.motivo_opcao || '')
-          if (
-            !['nao_veio', 'lacre_violado', 'lacre_diferente', 'danificado', 'outro'].includes(opcao)
-          ) {
-            throw new BadRequestError('Escolha o motivo da recusa.')
+          // Volume recusado
+          const motivoOpcao = (dadosPayload.motivo_opcao || '').toString().trim()
+          const motivoTexto = (dadosPayload.motivo_texto || '').toString().trim()
+
+          if (!motivoOpcao) {
+            throw new Error('Informe o motivo da recusa para cada volume recusado.')
           }
-          const texto = String(item.motivo_texto || '').trim()
-          if (opcao === 'outro' && !texto) {
-            throw new BadRequestError('Descreva o motivo da recusa.')
+          if (motivoOpcao === 'outro' && !motivoTexto) {
+            throw new Error('Descreva o motivo da recusa quando selecionada a opção Outro.')
           }
 
-          registroEV.set('resultado', 'recusado')
-          registroEV.set('motivo_recusa_opcao', opcao)
-          registroEV.set('motivo_recusa_texto', texto)
-          registroEV.set('lacre_digitado', String(item.lacre_digitado || ''))
-          txApp.save(registroEV)
+          itemRegistro.set('resultado', 'recusado')
+          itemRegistro.set('motivo_recusa_opcao', motivoOpcao)
+          itemRegistro.set('motivo_recusa_texto', motivoTexto)
 
-          // Recusado: fica em Divergência; responsável continua quem entregou
+          // Volume recusado fica em divergência e volta para o remetente
           volume.set('situacao', 'divergencia')
-          volume.set('divergencia_opcao', opcao)
-          volume.set('divergencia_motivo', texto)
-          volume.set('entrega_atual', '')
-          txApp.save(volume)
+          volume.set('divergencia_motivo', motivoOpcao + (motivoTexto ? ': ' + motivoTexto : ''))
+          volume.set('divergencia_opcao', motivoOpcao)
+          volume.set('responsavel_atual', entrega.getString('entregou_por'))
+          try {
+            volume.set('entrega_atual', '')
+          } catch (_) {}
+
+          // Se for malote recusado, volta o malote para disponível
+          if (isMalote) {
+            const maloteId = volume.getString('malote')
+            if (maloteId) {
+              try {
+                const maloteRec = txApp.findRecordById('malotes', maloteId)
+                maloteRec.set('situacao', 'disponivel')
+                txApp.save(maloteRec)
+              } catch (_) {}
+            }
+          }
         }
+
+        txApp.save(itemRegistro)
+        txApp.save(volume)
       }
 
+      // Atualiza entrega
       entrega.set('situacao', 'confirmada')
       entrega.set('confirmado_em', agora)
       txApp.save(entrega)
     })
 
-    function identificacao(volume) {
-      if (volume.getString('tipo') === 'envelope_banco') {
-        return `Envelope ${volume.getString('numero_envelope') || '—'}`
-      }
-      let codigo = '—'
-      const maloteId = volume.getString('malote')
-      if (maloteId) {
-        try {
-          codigo = $app.findRecordById('malotes', maloteId).getString('codigo')
-        } catch (_) {}
-      }
-      const lacre = volume.getString('lacre')
-      return lacre ? `Malote ${codigo} · Lacre ${lacre}` : `Malote ${codigo}`
-    }
-
-    return e.json(200, { ok: true, situacao: 'confirmada' })
-  },
-  $apis.requireAuth(),
-)
+    return e.json(200, {
+      ok: true,
+      mensagem: 'Entrega confirmada com sucesso.',
+      entrega_id: id,
+      numero: entrega.getInt('numero'),
+    })
+  } catch (err) {
+    const msg = err && err.message ? err.message : 'Erro ao processar a confirmação da entrega.'
+    return jsonErro(400, msg)
+  }
+})

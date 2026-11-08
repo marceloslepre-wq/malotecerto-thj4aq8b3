@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-08T14:11:59.716Z",
+  "generatedAt": "2026-11-08T14:53:03.803Z",
   "collections": [
     {
       "name": "users",
@@ -235,8 +235,8 @@
       "name": "volumes",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != \"\"",
-        "view": "@request.auth.id != \"\"",
+        "list": "@request.auth.id != \"\" && (responsavel_atual = @request.auth.id || criado_por = @request.auth.id || entrega_atual.recebeu_por = @request.auth.id || @request.auth.role = \"gestor\")",
+        "view": "@request.auth.id != \"\" && (responsavel_atual = @request.auth.id || criado_por = @request.auth.id || entrega_atual.recebeu_por = @request.auth.id || @request.auth.role = \"gestor\")",
         "create": "@request.auth.id != \"\"",
         "update": "",
         "delete": ""
@@ -373,6 +373,20 @@
           "required": false,
           "system": false,
           "selectValues": ["nao_veio", "lacre_violado", "lacre_diferente", "danificado", "outro"]
+        },
+        {
+          "name": "entrega_atual",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "entregas"
+        },
+        {
+          "name": "responsavel_anterior",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
         }
       ],
       "indexes": [
@@ -429,8 +443,8 @@
       "name": "entregas",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != \"\"",
-        "view": "@request.auth.id != \"\"",
+        "list": "@request.auth.id != \"\" && (entregou_por = @request.auth.id || recebeu_por = @request.auth.id || @request.auth.role = \"gestor\")",
+        "view": "@request.auth.id != \"\" && (entregou_por = @request.auth.id || recebeu_por = @request.auth.id || @request.auth.role = \"gestor\")",
         "create": null,
         "update": null,
         "delete": null
@@ -507,8 +521,8 @@
       "name": "entrega_volumes",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != \"\"",
-        "view": "@request.auth.id != \"\"",
+        "list": "@request.auth.id != \"\" && (entrega.entregou_por = @request.auth.id || entrega.recebeu_por = @request.auth.id || @request.auth.role = \"gestor\")",
+        "view": "@request.auth.id != \"\" && (entrega.entregou_por = @request.auth.id || entrega.recebeu_por = @request.auth.id || @request.auth.role = \"gestor\")",
         "create": null,
         "update": null,
         "delete": null

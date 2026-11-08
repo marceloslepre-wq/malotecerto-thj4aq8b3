@@ -1,68 +1,71 @@
-// Rota protegida: GET /backend/v1/destinatarios
-// Descobre o papel do usuário logado, calcula o próximo papel do caminho:
-//   caixa -> motorista
-//   motorista -> financeiro
-//   financeiro -> gestor
-// Devolve apenas id, name, role e loja (se houver, com id e nome) dos usuários ativos desse papel.
-// Nunca devolve email, pin, senha nem outros campos confidenciais.
+/**
+ * Endpoint customizado: GET /backend/v1/destinatarios
+ * Retorna os usuários aptos a receber a entrega com base no papel do usuário autenticado:
+ * - Caixa -> Motoristas ativos
+ * - Motorista -> Usuários do Financeiro ativos
+ * - Financeiro -> Gestores/Donos ativos
+ *
+ * Funciona de forma segura no servidor, sem que o cliente precise de acesso
+ * irrestrito de leitura a toda a tabela users.
+ */
 
-routerAdd(
-  'GET',
-  '/backend/v1/destinatarios',
-  (e) => {
-    const auth = e.auth
-    if (!auth || !auth.id) {
-      throw new ForbiddenError('Faça login para listar destinatários.')
+routerAdd('GET', '/backend/v1/destinatarios', (e) => {
+  function jsonErro(status, mensagem) {
+    return e.json(status, {
+      code: status,
+      message: mensagem,
+      data: {},
+    })
+  }
+
+  try {
+    const authUser = e.auth
+    if (!authUser) {
+      return jsonErro(401, 'Usuário não autenticado.')
     }
 
-    const mapaProximo = {
+    const papelOrigem = authUser.getString('role')
+    const proximoPorPapel = {
       caixa: 'motorista',
       motorista: 'financeiro',
       financeiro: 'gestor',
     }
 
-    const papelAtual = auth.getString('role')
-    const proximoPapel = mapaProximo[papelAtual]
-
-    if (!proximoPapel) {
+    const papelDestino = proximoPorPapel[papelOrigem]
+    if (!papelDestino) {
       return e.json(200, {
         ok: true,
-        papel_origem: papelAtual,
+        papel_origem: papelOrigem,
         proximo_papel: null,
         destinatarios: [],
       })
     }
 
-    // Busca usuários ativos do próximo papel
-    // No PocketBase v0.23+, findRecordsByFilter com limit=0 traz todos
-    const records = $app.findRecordsByFilter(
-      'users',
-      `role = "${proximoPapel}" && ativo = true`,
-      'name',
-      0,
-      0,
-    )
+    // Busca usuários com o papel de destino e ativos
+    const filtro = "role = '" + papelDestino + "' && ativo = true"
+    const usuarios = $app.findRecordsByFilter('users', filtro, 'name', 100, 0)
 
-    const destinatarios = []
-    for (const u of records) {
-      // Evita devolver a si mesmo caso haja alguma inconsistência de papéis
-      if (u.id === auth.id) continue
+    const resultado = []
+    for (let i = 0; i < usuarios.length; i++) {
+      const u = usuarios[i]
+      // Não inclui o próprio usuário
+      if (u.id === authUser.id) continue
 
       let lojaInfo = null
       const lojaId = u.getString('loja')
       if (lojaId) {
         try {
-          const l = $app.findRecordById('lojas', lojaId)
+          const lj = $app.findRecordById('lojas', lojaId)
           lojaInfo = {
-            id: l.id,
-            nome: l.getString('nome'),
+            id: lj.id,
+            nome: lj.getString('nome'),
           }
         } catch (_) {}
       }
 
-      destinatarios.push({
+      resultado.push({
         id: u.id,
-        name: u.getString('name') || u.getString('username') || 'Sem nome',
+        name: u.getString('name') || u.getString('username') || 'Usuário',
         role: u.getString('role'),
         loja: lojaInfo,
       })
@@ -70,10 +73,12 @@ routerAdd(
 
     return e.json(200, {
       ok: true,
-      papel_origem: papelAtual,
-      proximo_papel: proximoPapel,
-      destinatarios,
+      papel_origem: papelOrigem,
+      proximo_papel: papelDestino,
+      destinatarios: resultado,
     })
-  },
-  $apis.requireAuth(),
-)
+  } catch (err) {
+    const msg = err && err.message ? err.message : 'Erro ao listar destinatários da entrega.'
+    return jsonErro(400, msg)
+  }
+})

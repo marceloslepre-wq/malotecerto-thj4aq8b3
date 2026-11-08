@@ -1,39 +1,46 @@
-// Rota protegida: GET /backend/v1/usuarios-nomes?ids=id1,id2
-// Retorna um mapa de { [id]: name } apenas com id e name dos usuários solicitados.
-// Permite que qualquer usuário autenticado (Caixa, Motorista, Financeiro) veja os nomes
-// de quem entregou, recebeu ou cadastrou/cancelou volumes, sem expor email, pin, senha ou outros dados.
+/**
+ * Endpoint customizado: POST /backend/v1/usuarios-nomes
+ * Recebe uma lista de IDs de usuários e retorna um dicionário { [id]: nome }.
+ * Apenas usuários autenticados podem consultar.
+ * Retorna apenas o campo name (ou username), protegendo email, pin e dados sensíveis.
+ */
 
-routerAdd(
-  'GET',
-  '/backend/v1/usuarios-nomes',
-  (e) => {
-    const auth = e.auth
-    if (!auth || !auth.id) {
-      throw new ForbiddenError('Faça login para consultar nomes de usuários.')
+routerAdd('POST', '/backend/v1/usuarios-nomes', (e) => {
+  function jsonErro(status, mensagem) {
+    return e.json(status, {
+      code: status,
+      message: mensagem,
+      data: {},
+    })
+  }
+
+  try {
+    const authUser = e.auth
+    if (!authUser) {
+      return jsonErro(401, 'Usuário não autenticado.')
     }
 
-    const idsParam = String(e.request.url.query().get('ids') || '').trim()
-    if (!idsParam) {
-      return e.json(200, { ok: true, nomes: {} })
-    }
+    const body = e.requestInfo().body || {}
+    const ids = Array.isArray(body.ids) ? body.ids : []
 
-    const ids = idsParam
-      .split(',')
-      .map((id) => id.trim())
-      .filter((id) => id.length > 0)
-
-    const nomes = {}
-    for (const id of ids) {
+    const mapa = {}
+    for (let i = 0; i < ids.length; i++) {
+      const id = ids[i]
+      if (!id || typeof id !== 'string') continue
       try {
         const u = $app.findRecordById('users', id)
-        nomes[id] = u.getString('name') || u.getString('username') || 'Usuário'
-      } catch (_) {}
+        mapa[id] = u.getString('name') || u.getString('username') || 'Usuário'
+      } catch (_) {
+        // Usuário pode ter sido removido
+      }
     }
 
     return e.json(200, {
       ok: true,
-      nomes,
+      nomes: mapa,
     })
-  },
-  $apis.requireAuth(),
-)
+  } catch (err) {
+    const msg = err && err.message ? err.message : 'Erro ao consultar nomes de usuários.'
+    return jsonErro(400, msg)
+  }
+})

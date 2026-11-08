@@ -1,51 +1,85 @@
-// Rota protegida: POST /backend/v1/entregas/{id}/cancelar
-// Quem ENTREGOU pode cancelar enquanto a entrega não for confirmada.
-// Os volumes voltam para a situação anterior e continuam com ele.
-routerAdd(
-  'POST',
-  '/backend/v1/entregas/{id}/cancelar',
-  (e) => {
-    const auth = e.auth
-    if (!auth || auth.id === '') {
-      throw new ForbiddenError('Faça login para cancelar a entrega.')
+/**
+ * Endpoint customizado: POST /backend/v1/entregas/:id/cancelar
+ * Cancelar uma entrega que ainda está aguardando confirmação.
+ *
+ * Regras:
+ * - Autenticado
+ * - O usuário autenticado DEVE ser quem enviou a entrega (entregou_por)
+ * - A entrega DEVE estar com situacao == 'aguardando'
+ * - Todos os volumes voltam para 'na_loja' (ou 'com_motorista' se quem enviou era motorista, etc.)
+ *   isto é: o volume volta para a situacao anterior e continua com responsavel_atual = entregou_por.
+ * - Todos os itens em entrega_volumes continuam registrados como histórico ou são atualizados
+ * - A entrega muda para situacao = 'cancelada'
+ */
+
+routerAdd('POST', '/backend/v1/entregas/{id}/cancelar', (e) => {
+  function jsonErro(status, mensagem) {
+    return e.json(status, {
+      code: status,
+      message: mensagem,
+      data: {},
+    })
+  }
+
+  try {
+    const authUser = e.auth
+    if (!authUser) {
+      return jsonErro(401, 'Usuário não autenticado.')
     }
 
-    const id = e.request.getPathValue('id')
+    const id = e.request.pathValue('id') || ''
+    if (!id) {
+      return jsonErro(400, 'Identificador da entrega não fornecido na URL.')
+    }
+
     let entrega
     try {
       entrega = $app.findRecordById('entregas', id)
     } catch (_) {
-      throw new NotFoundError('Entrega não encontrada.')
+      return jsonErro(404, 'Entrega não encontrada.')
     }
 
     if (entrega.getString('situacao') !== 'aguardando') {
-      throw new BadRequestError('Esta entrega já foi processada e não pode mais ser cancelada.')
-    }
-    if (entrega.getString('entregou_por') !== auth.id) {
-      throw new ForbiddenError('Somente quem entregou pode cancelar a entrega.')
+      return jsonErro(400, 'Apenas entregas aguardando confirmação podem ser canceladas.')
     }
 
-    const situacaoAnterior = {
-      motorista: 'na_loja',
-      financeiro: 'com_motorista',
-      gestor: 'no_cofre',
+    if (entrega.getString('entregou_por') !== authUser.id) {
+      return jsonErro(403, 'Apenas o remetente que criou a entrega pode cancelá-la.')
     }
-    const devolve = situacaoAnterior[entrega.getString('papel_destino')] || 'na_loja'
+
+    // Busca os volumes da entrega
+    const itens = $app.findRecordsByFilter(
+      'entrega_volumes',
+      "entrega = '" + id + "'",
+      'created',
+      500,
+      0,
+    )
+
+    // Reverte situação de cada volume para o estado do remetente
+    // Se quem entregou era 'caixa' -> volta para 'na_loja'
+    // Se era 'motorista' -> 'com_motorista'
+    // Se era 'financeiro' -> 'com_financeiro'
+    const remetenteRole = authUser.getString('role')
+    let situacaoRestaurada = 'na_loja'
+    if (remetenteRole === 'motorista') {
+      situacaoRestaurada = 'com_motorista'
+    } else if (remetenteRole === 'financeiro') {
+      situacaoRestaurada = 'com_financeiro'
+    }
 
     $app.runInTransaction((txApp) => {
-      const itens = txApp.findRecordsByFilter('entrega_volumes', `entrega = "${id}"`, '', 0, 0)
-      for (const item of itens) {
+      for (let i = 0; i < itens.length; i++) {
+        const item = itens[i]
+        const volumeId = item.getString('volume')
         try {
-          const volume = txApp.findRecordById('volumes', item.getString('volume'))
-          if (
-            volume.getString('situacao') === 'em_entrega' &&
-            volume.getString('entrega_atual') === id
-          ) {
-            volume.set('situacao', devolve)
-            volume.set('responsavel_atual', volume.getString('responsavel_anterior') || auth.id)
+          const volume = txApp.findRecordById('volumes', volumeId)
+          volume.set('situacao', situacaoRestaurada)
+          volume.set('responsavel_atual', authUser.id)
+          try {
             volume.set('entrega_atual', '')
-            txApp.save(volume)
-          }
+          } catch (_) {}
+          txApp.save(volume)
         } catch (_) {}
       }
 
@@ -53,7 +87,13 @@ routerAdd(
       txApp.save(entrega)
     })
 
-    return e.json(200, { ok: true, situacao: 'cancelada' })
-  },
-  $apis.requireAuth(),
-)
+    return e.json(200, {
+      ok: true,
+      mensagem: 'Entrega cancelada com sucesso.',
+      entrega_id: id,
+    })
+  } catch (err) {
+    const msg = err && err.message ? err.message : 'Erro ao cancelar a entrega.'
+    return jsonErro(400, msg)
+  }
+})

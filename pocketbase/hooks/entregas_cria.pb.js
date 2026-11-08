@@ -1,145 +1,189 @@
-// Rota protegida: POST /backend/v1/entregas
-// Cria a entrega (situação "aguardando") e move os volumes para "em_entrega".
-// Validado aqui: PIN de quem entrega, situação atual dos volumes,
-// papel do destinatário e volumes já em outra entrega.
-routerAdd(
-  'POST',
-  '/backend/v1/entregas',
-  (e) => {
-    const auth = e.auth
-    if (!auth || auth.id === '') {
-      throw new ForbiddenError('Faça login para entregar volumes.')
+/**
+ * Endpoint customizado: POST /backend/v1/entregas
+ * Cria uma entrega com PIN do remetente e validações estritas de negócio.
+ *
+ * Regras:
+ * - Autenticado
+ * - O usuário deve ter PIN configurado e o PIN informado deve bater
+ * - Papel de origem deve ter um próximo papel válido:
+ *     - caixa -> motorista
+ *     - motorista -> financeiro
+ *     - financeiro -> gestor
+ * - O recebedor deve existir, estar ativo e possuir exatamente o próximo papel do caminho
+ * - Lista de volumes obrigatória e NÃO VAZIA (mínimo 1 volume)
+ * - Todos os volumes devem:
+ *     - existir
+ *     - ter responsavel_atual == usuário autenticado
+ *     - estar disponíveis para entrega (situacao != 'em_entrega' e != 'cancelado')
+ * - Gera o próximo número sequencial de entrega
+ * - Insere a entrega e os itens em entrega_volumes em transação
+ * - Marca os volumes como situacao = 'em_entrega' e entrega_atual = entrega.id
+ */
+
+routerAdd('POST', '/backend/v1/entregas', (e) => {
+  function jsonErro(status, mensagem) {
+    return e.json(status, {
+      code: status,
+      message: mensagem,
+      data: {},
+    })
+  }
+
+  try {
+    const authUser = e.auth
+    if (!authUser) {
+      return jsonErro(401, 'Usuário não autenticado.')
     }
 
-    const body = e.requestInfo().body
-    const pin = String(body.pin || '').trim()
-    const recebedorId = String(body.recebedor || '').trim()
-    const idsVolumes = (Array.isArray(body.volumes) ? body.volumes : [])
-      .map((v) => String(v || '').trim())
-      .filter((v) => v !== '')
+    const body = e.requestInfo().body || {}
+    const recebedorId = (body.recebedor || '').toString().trim()
+    const pin = (body.pin || '').toString().trim()
+    const volumesIds = Array.isArray(body.volumes) ? body.volumes : []
 
-    if (!pin) throw new BadRequestError('Informe seu PIN para confirmar a entrega.')
-    if (!recebedorId) throw new BadRequestError('Selecione para quem entregar.')
-    if (idsVolumes.length === 0) throw new BadRequestError('Selecione ao menos um volume.')
-
-    if (pin !== auth.getString('pin')) {
-      throw new BadRequestError('PIN incorreto.')
+    // 1. Validação do PIN
+    const pinCadastrado = authUser.getString('pin')
+    if (!pinCadastrado || pin !== pinCadastrado) {
+      return jsonErro(400, 'PIN incorreto. Verifique o seu PIN de 4 dígitos.')
     }
 
-    // Papel de destino permitido a partir do papel de quem entrega
-    const proximoPapel = { caixa: 'motorista', motorista: 'financeiro', financeiro: 'gestor' }[
-      auth.getString('role')
-    ]
-    if (!proximoPapel) {
-      throw new BadRequestError('Seu papel não permite entregar volumes.')
+    // 2. Validação da lista de volumes - BLOQUEIO DE ENTREGA VAZIA
+    if (!volumesIds || volumesIds.length === 0) {
+      return jsonErro(400, 'Selecione ao menos um volume para criar a entrega.')
+    }
+
+    // Remove duplicatas
+    const volumesUnicos = Array.from(
+      new Set(volumesIds.filter((v) => !!v && typeof v === 'string')),
+    )
+    if (volumesUnicos.length === 0) {
+      return jsonErro(400, 'Selecione ao menos um volume válido para criar a entrega.')
+    }
+
+    // 3. Validação do papel e fluxo de custódia
+    const papelOrigem = authUser.getString('role')
+    const fluxoPermitido = {
+      caixa: 'motorista',
+      motorista: 'financeiro',
+      financeiro: 'gestor',
+    }
+    const proximoPapelEsperado = fluxoPermitido[papelOrigem]
+
+    if (!proximoPapelEsperado) {
+      return jsonErro(
+        400,
+        'Seu perfil (' + papelOrigem + ') não possui permissão para iniciar entregas de custódia.',
+      )
+    }
+
+    // 4. Validação do destinatário
+    if (!recebedorId) {
+      return jsonErro(400, 'Selecione o usuário destinatário da entrega.')
     }
 
     let recebedor
     try {
       recebedor = $app.findRecordById('users', recebedorId)
     } catch (_) {
-      throw new BadRequestError('Destinatário não encontrado.')
+      return jsonErro(404, 'Usuário destinatário não foi encontrado.')
     }
+
     if (!recebedor.getBool('ativo')) {
-      throw new BadRequestError('O usuário selecionado está inativo.')
-    }
-    if (recebedor.getString('role') !== proximoPapel) {
-      throw new BadRequestError(`Você só pode entregar para um ${rotuloPapel(proximoPapel)}.`)
-    }
-    if (recebedor.id === auth.id) {
-      throw new BadRequestError('Não é possível entregar para você mesmo.')
+      return jsonErro(400, 'O destinatário selecionado está inativo no sistema.')
     }
 
-    // Número sequencial da entrega
-    let numero = 1
+    const papelDestinatario = recebedor.getString('role')
+    if (papelDestinatario !== proximoPapelEsperado) {
+      return jsonErro(
+        400,
+        'O destinatário deve ter o perfil de ' +
+          proximoPapelEsperado +
+          '. O usuário selecionado possui perfil de ' +
+          papelDestinatario +
+          '.',
+      )
+    }
+
+    // 5. Validação dos volumes (pertencem ao usuário e estão livres)
+    const volumesCarregados = []
+    for (let i = 0; i < volumesUnicos.length; i++) {
+      const vid = volumesUnicos[i]
+      let vol
+      try {
+        vol = $app.findRecordById('volumes', vid)
+      } catch (_) {
+        return jsonErro(404, 'Volume "' + vid + '" não foi encontrado no sistema.')
+      }
+
+      if (vol.getString('responsavel_atual') !== authUser.id) {
+        return jsonErro(403, 'Você não é o responsável atual de todos os volumes selecionados.')
+      }
+
+      const sit = vol.getString('situacao')
+      if (sit === 'em_entrega') {
+        return jsonErro(400, 'Um ou mais volumes já estão em outra entrega em andamento.')
+      }
+      if (sit === 'cancelado') {
+        return jsonErro(400, 'Volumes cancelados não podem ser entregues.')
+      }
+
+      volumesCarregados.push(vol)
+    }
+
+    // 6. Calcula o próximo número sequencial da entrega
+    let proximoNumero = 1
     try {
-      const ultimo = $app.findFirstRecordByFilter('entregas', '', '-numero', 1)
-      if (ultimo) numero = ultimo.getInt('numero') + 1
-    } catch (_) {}
+      const ultimas = $app.findRecordsByFilter('entregas', 'id != ""', '-numero', 1, 0)
+      if (ultimas.length > 0) {
+        proximoNumero = ultimas[0].getInt('numero') + 1
+      }
+    } catch (_) {
+      proximoNumero = 1
+    }
 
-    const agora = new Date()
-    let entregaId = ''
+    const agora = new Date().toISOString().replace('T', ' ').replace('Z', '')
+    let entregaCriadaId = ''
 
+    // 7. Persistência em transação
     $app.runInTransaction((txApp) => {
-      const colecaoEntregas = txApp.findCollectionByNameOrId('entregas')
-      const entrega = new Record(colecaoEntregas)
-      entrega.set('numero', numero)
-      entrega.set('situacao', 'aguardando')
-      entrega.set('entregou_por', auth.id)
+      const entregasCol = txApp.findCollectionByNameOrId('entregas')
+      const entrega = new Record(entregasCol)
+      entrega.set('numero', proximoNumero)
+      entrega.set('entregou_por', authUser.id)
       entrega.set('recebeu_por', recebedor.id)
-      entrega.set('papel_destino', proximoPapel)
-      entrega.set('enviado_em', agora.toISOString())
+      entrega.set('papel_destino', proximoPapelEsperado)
+      entrega.set('situacao', 'aguardando')
+      entrega.set('enviado_em', agora)
       txApp.save(entrega)
-      entregaId = entrega.id
 
-      const colecaoEV = txApp.findCollectionByNameOrId('entrega_volumes')
-      for (const volumeId of idsVolumes) {
-        let volume
-        try {
-          volume = txApp.findRecordById('volumes', volumeId)
-        } catch (_) {
-          throw new BadRequestError('Volume não encontrado.')
-        }
+      entregaCriadaId = entrega.id
 
-        const situacao = volume.getString('situacao')
-        if (situacao === 'em_entrega') {
-          throw new BadRequestError(
-            `${identificacao(volume)} já está em outra entrega aguardando confirmação.`,
-          )
-        }
-        if (situacao === 'cancelado') {
-          throw new BadRequestError(`${identificacao(volume)} está cancelado.`)
-        }
-        if (situacao === 'divergencia') {
-          throw new BadRequestError(
-            `${identificacao(volume)} está em divergência — resolva antes de entregar.`,
-          )
-        }
-        if (volume.getString('responsavel_atual') !== auth.id) {
-          throw new BadRequestError(
-            `${identificacao(volume)} não está mais sob a sua responsabilidade.`,
-          )
-        }
+      const evCol = txApp.findCollectionByNameOrId('entrega_volumes')
+      for (let i = 0; i < volumesCarregados.length; i++) {
+        const vol = volumesCarregados[i]
 
-        const item = new Record(colecaoEV)
+        const item = new Record(evCol)
         item.set('entrega', entrega.id)
-        item.set('volume', volume.id)
-        item.set('resultado', 'recebido') // pré-definido; muda na confirmação
+        item.set('volume', vol.id)
+        item.set('resultado', 'recebido') // valor padrão inicial
         txApp.save(item)
 
-        volume.set('situacao', 'em_entrega')
-        volume.set('entrega_atual', entrega.id)
-        volume.set('responsavel_anterior', volume.getString('responsavel_atual'))
-        txApp.save(volume)
+        vol.set('situacao', 'em_entrega')
+        try {
+          vol.set('entrega_atual', entrega.id)
+        } catch (_) {}
+        txApp.save(vol)
       }
     })
 
-    function rotuloPapel(papel) {
-      const rotulos = {
-        caixa: 'Caixa',
-        motorista: 'Motorista',
-        financeiro: 'Financeiro',
-        gestor: 'Gestor',
-      }
-      return rotulos[papel] || papel
-    }
-
-    function identificacao(volume) {
-      if (volume.getString('tipo') === 'envelope_banco') {
-        return `Envelope ${volume.getString('numero_envelope') || '—'}`
-      }
-      let codigo = '—'
-      const maloteId = volume.getString('malote')
-      if (maloteId) {
-        try {
-          codigo = $app.findRecordById('malotes', maloteId).getString('codigo')
-        } catch (_) {}
-      }
-      const lacre = volume.getString('lacre')
-      return lacre ? `Malote ${codigo} · Lacre ${lacre}` : `Malote ${codigo}`
-    }
-
-    return e.json(200, { ok: true, id: entregaId, numero })
-  },
-  $apis.requireAuth(),
-)
+    return e.json(200, {
+      ok: true,
+      mensagem: 'Entrega criada com sucesso.',
+      id: entregaCriadaId,
+      numero: proximoNumero,
+      volumes_qtd: volumesCarregados.length,
+    })
+  } catch (err) {
+    const msg = err && err.message ? err.message : 'Erro ao criar a entrega.'
+    return jsonErro(400, msg)
+  }
+})

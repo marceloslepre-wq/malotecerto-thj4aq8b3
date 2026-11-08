@@ -72,12 +72,19 @@ export default function ReceberVolumes() {
         setNomesEntregadores((prev) => ({ ...prev, ...mapa }))
       }
       setEntregas(comItens)
+
+      // Se há entregas e nenhuma está aberta, abre a primeira automaticamente
+      setAberta((atual) => {
+        if (atual && comItens.some((e) => e.entrega.id === atual)) return atual
+        return comItens.length > 0 ? comItens[0].entrega.id : ''
+      })
+
       // restabelece as marcas de uma entrega que continua pendente
       setMarcas((atual) => {
         const idsValidos = new Set(comItens.flatMap((e) => e.itens.map((i) => i.volume)))
         const novo: Record<string, MarcaItem> = {}
-        for (const [id, marca] of Object.entries(atual)) {
-          if (idsValidos.has(id)) novo[id] = marca
+        for (const [id, m] of Object.entries(atual)) {
+          if (idsValidos.has(id)) novo[id] = m
         }
         return novo
       })
@@ -102,21 +109,23 @@ export default function ReceberVolumes() {
   )
   const entregaAberta = entregas.find((e) => e.entrega.id === aberta)?.entrega
 
-  const marca = (volumeId: string): MarcaItem =>
-    marcas[volumeId] ?? { ...marcaVazia, resultado: 'recebido' }
+  const marca = (volumeId: string): MarcaItem => marcas[volumeId] ?? { ...marcaVazia }
 
   const setMarca = (volumeId: string, parcial: Partial<MarcaItem>) => {
-    setMarcas((atual) => ({ ...atual, [volumeId]: { ...marca(volumeId), ...parcial } }))
+    setMarcas((atual) => ({
+      ...atual,
+      [volumeId]: { ...(atual[volumeId] ?? marcaVazia), ...parcial },
+    }))
     setErroLacre((atual) => ({ ...atual, [volumeId]: '' }))
   }
 
-  /** Tentativa de marcar "Recebi" — para malote, exige conferência do lacre. */
+  /** Tentativa de marcar "Recebi" — para envelope do banco, funciona com um toque; para malote, exige conferência do lacre. */
   const marcarRecebido = async (volume: Volume) => {
     if (volume.tipo !== 'malote_lacre') {
       setMarca(volume.id, { resultado: 'recebido' })
       return
     }
-    const digitado = marca(volume.id).lacre.trim()
+    const digitado = (marcas[volume.id]?.lacre || '').trim()
     if (!digitado) {
       setErroLacre((atual) => ({ ...atual, [volume.id]: 'Digite o número do lacre do malote.' }))
       return
@@ -468,12 +477,16 @@ export default function ReceberVolumes() {
 
                     <Button
                       type="button"
-                      disabled={!todosMarcados || confirmando}
+                      disabled={!todosMarcados || itens.length === 0 || confirmando}
                       onClick={abrirConfirmacao}
                       className="w-full h-14 rounded-xl bg-[#173A5F] hover:bg-[#0F2A44] text-white font-bold text-base shadow-md press-pop disabled:opacity-50"
                     >
                       <ShieldCheck className="w-5 h-5 mr-2" />
-                      {todosMarcados ? 'Confirmar com meu PIN' : 'Marque todos os volumes'}
+                      {itens.length === 0
+                        ? 'Entrega sem volumes'
+                        : todosMarcados
+                          ? 'Confirmar com meu PIN'
+                          : 'Marque todos os volumes'}
                     </Button>
                   </div>
                 )}

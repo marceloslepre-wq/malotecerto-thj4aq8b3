@@ -394,11 +394,16 @@ export default function EntregarVolumes() {
 
               <Button
                 type="button"
+                disabled={selecionados.size === 0 || !destinatarioId}
                 onClick={abrirDialogo}
-                className="w-full h-14 rounded-xl bg-[#E4572E] hover:bg-[#C74822] text-white font-bold text-base shadow-md press-pop"
+                className="w-full h-14 rounded-xl bg-[#E4572E] hover:bg-[#C74822] text-white font-bold text-base shadow-md press-pop disabled:opacity-50"
               >
                 <Send className="w-5 h-5 mr-2" />
-                Enviar para confirmação
+                {selecionados.size === 0
+                  ? 'Selecione ao menos um volume'
+                  : !destinatarioId
+                    ? 'Selecione quem vai receber'
+                    : 'Enviar para confirmação'}
               </Button>
             </div>
           ) : (

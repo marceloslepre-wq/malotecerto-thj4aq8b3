@@ -1,39 +1,66 @@
-// Rota protegida: POST /backend/v1/lacre-tentativas
-// Grava cada tentativa ERRADA de lacre (quem tentou, quando, número digitado).
-// Coleção lacre_tentativas tem createRule null — escrita só por esta rota.
-routerAdd(
-  'POST',
-  '/backend/v1/lacre-tentativas',
-  (e) => {
-    const auth = e.auth
-    if (!auth || auth.id === '') {
-      throw new ForbiddenError('Faça login.')
+/**
+ * Endpoint customizado: POST /backend/v1/lacre-tentativas
+ * Registra uma tentativa de conferência de lacre divergente para auditoria.
+ *
+ * Regras:
+ * - Autenticado
+ * - O volume deve existir
+ * - Lacre digitado é obrigatório
+ */
+
+routerAdd('POST', '/backend/v1/lacre-tentativas', (e) => {
+  function jsonErro(status, mensagem) {
+    return e.json(status, {
+      code: status,
+      message: mensagem,
+      data: {},
+    })
+  }
+
+  try {
+    const authUser = e.auth
+    if (!authUser) {
+      return jsonErro(401, 'Usuário não autenticado.')
     }
 
-    const body = e.requestInfo().body
-    const volumeId = String(body.volume || '').trim()
-    const entregaId = String(body.entrega || '').trim()
-    const lacreDigitado = String(body.lacre_digitado || '').trim()
+    const body = e.requestInfo().body || {}
+    const volumeId = (body.volume || '').toString().trim()
+    const entregaId = (body.entrega || '').toString().trim()
+    const lacreDigitado = (body.lacre_digitado || '').toString().trim()
 
-    if (!volumeId) throw new BadRequestError('Volume não informado.')
-    if (!lacreDigitado) throw new BadRequestError('Lacre não informado.')
+    if (!volumeId) {
+      return jsonErro(400, 'Volume não informado.')
+    }
+    if (!lacreDigitado) {
+      return jsonErro(400, 'Lacre digitado não informado.')
+    }
 
     let volume
     try {
       volume = $app.findRecordById('volumes', volumeId)
     } catch (_) {
-      throw new NotFoundError('Volume não encontrado.')
+      return jsonErro(404, 'Volume não encontrado.')
     }
 
-    const colecao = $app.findCollectionByNameOrId('lacre_tentativas')
-    const tentativa = new Record(colecao)
-    tentativa.set('volume', volume.id)
-    if (entregaId) tentativa.set('entrega', entregaId)
-    tentativa.set('tentado_por', auth.id)
-    tentativa.set('lacre_digitado', lacreDigitado)
-    $app.save(tentativa)
+    const lacreEsperado = volume.getString('lacre')
 
-    return e.json(200, { ok: true })
-  },
-  $apis.requireAuth(),
-)
+    const ltCol = $app.findCollectionByNameOrId('lacre_tentativas')
+    const rec = new Record(ltCol)
+    rec.set('volume', volumeId)
+    rec.set('usuario', authUser.id)
+    rec.set('lacre_esperado', lacreEsperado)
+    rec.set('lacre_digitado', lacreDigitado)
+    if (entregaId) {
+      rec.set('entrega', entregaId)
+    }
+    $app.save(rec)
+
+    return e.json(200, {
+      ok: true,
+      mensagem: 'Tentativa de conferência registrada.',
+    })
+  } catch (err) {
+    const msg = err && err.message ? err.message : 'Erro ao registrar tentativa de lacre.'
+    return jsonErro(400, msg)
+  }
+})
