@@ -73,7 +73,7 @@ export default function Inicio() {
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-xs font-semibold text-amber-300 mb-3 backdrop-blur-sm">
             <Sparkles className="w-3.5 h-3.5" />
             <span>Papel: {rotuloPapel(user?.role)}</span>
-            {user?.expand?.loja?.nome && <span>• Loja: {user.expand.loja.nome}</span>}
+            {user?.expand?.loja?.nome ? <span>{'• Loja: ' + user.expand.loja.nome}</span> : null}
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
             Olá, {user?.name || 'Usuário'}!
@@ -289,15 +289,19 @@ export default function Inicio() {
             <div className="space-y-2">
               <h3 className="text-xl font-bold text-[#173A5F]">Telas operacionais em preparação</h3>
               <p className="text-sm text-[#5B6675] leading-relaxed">
-                Você está conectado como <strong>{rotuloPapel(user?.role)}</strong>
-                {user?.expand?.loja?.nome && (
-                  <>
+                <span>
+                  Você está conectado como <strong>{rotuloPapel(user?.role)}</strong>
+                </span>
+                {user?.expand?.loja?.nome ? (
+                  <span>
                     {' '}
                     da loja <strong>{user.expand.loja.nome}</strong>
-                  </>
-                )}
-                . As telas de lançamento e conferência de envelopes e malotes (volumes) chegarão nos
-                próximos passos do sistema.
+                  </span>
+                ) : null}
+                <span>
+                  . As telas de lançamento e conferência de envelopes e malotes (volumes) chegarão
+                  nos próximos passos do sistema.
+                </span>
               </p>
             </div>
 

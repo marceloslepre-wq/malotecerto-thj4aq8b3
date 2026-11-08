@@ -1,27 +1,33 @@
-// Garante que todo usuário (novo ou editado) tenha e-mail visível na API.
-// Sem isso o frontend não recebe o e-mail atual na leitura e a tela de
-// usuários não consegue comparar/salvar o campo de login corretamente.
-// Inclui também: minúsculas + sem espaços no username (padronização).
-onRecordCreateRequest((e) => {
-  e.record.set('emailVisibility', true)
-  const username = String(e.record.getString('username') || '')
-    .trim()
-    .toLowerCase()
-  if (username) {
-    e.record.set('username', username)
+/// <reference path="../pb_data/types.d.ts" />
+
+// Hook para normalizar e preencher dados do usuário:
+// 1) Quando um usuário é criado ou atualizado com e-mail, e sem username informado,
+//    preenche automaticamente o username com a parte anterior ao @.
+// 2) Assegura emailVisibility = true para permitir que a aplicação leia o e-mail do usuário.
+onRecordCreate((e) => {
+  const email = e.record.getString('email') || ''
+  if (!e.record.getString('username')) {
+    if (email && !email.endsWith('@controle.internal') && email.includes('@')) {
+      const prefixo = email.split('@')[0].trim().toLowerCase()
+      if (prefixo && prefixo.length >= 3) {
+        e.record.set('username', prefixo)
+      }
+    }
   }
+  e.record.set('emailVisibility', true)
   e.next()
 }, 'users')
 
-onRecordUpdateRequest((e) => {
-  if (e.record.getBool('emailVisibility') !== true) {
-    e.record.set('emailVisibility', true)
+onRecordUpdate((e) => {
+  const email = e.record.getString('email') || ''
+  if (!e.record.getString('username')) {
+    if (email && !email.endsWith('@controle.internal') && email.includes('@')) {
+      const prefixo = email.split('@')[0].trim().toLowerCase()
+      if (prefixo && prefixo.length >= 3) {
+        e.record.set('username', prefixo)
+      }
+    }
   }
-  const username = String(e.record.getString('username') || '')
-    .trim()
-    .toLowerCase()
-  if (username) {
-    e.record.set('username', username)
-  }
+  e.record.set('emailVisibility', true)
   e.next()
 }, 'users')

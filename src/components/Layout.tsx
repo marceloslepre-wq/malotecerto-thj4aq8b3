@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
 import pb from '@/lib/pocketbase/client'
+import ErrorBoundary from './ErrorBoundary'
 import {
   Home,
   Store,
@@ -158,9 +159,9 @@ export default function Layout() {
               <p className="text-sm font-semibold truncate leading-tight">{user.name}</p>
               <div className="flex items-center gap-1.5 text-xs text-white/70">
                 <span className="capitalize">{rotuloPapel(user.role)}</span>
-                {user.expand?.loja?.nome && (
-                  <span className="truncate">· {user.expand.loja.nome}</span>
-                )}
+                {user.expand?.loja?.nome ? (
+                  <span className="truncate">{' · ' + user.expand.loja.nome}</span>
+                ) : null}
               </div>
             </div>
           </div>
@@ -240,7 +241,9 @@ export default function Layout() {
 
         {/* CONTEÚDO DA PÁGINA */}
         <main className="flex-1 px-4 sm:px-6 md:px-8 py-4 md:py-6 max-w-5xl w-full mx-auto pb-24 md:pb-8">
-          <Outlet />
+          <ErrorBoundary>
+            <Outlet />
+          </ErrorBoundary>
         </main>
 
         {/* BARRA DE NAVEGAÇÃO INFERIOR MOBILE (< 768px) */}
