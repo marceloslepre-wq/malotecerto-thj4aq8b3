@@ -114,7 +114,7 @@ routerAdd('POST', '/backend/v1/entregas/{id}/confirmar', (e) => {
     } else if (papelDestino === 'financeiro') {
       proximaSituacaoVolume = 'com_financeiro'
     } else if (papelDestino === 'gestor') {
-      proximaSituacaoVolume = 'concluido'
+      proximaSituacaoVolume = 'com_gestor'
     }
 
     const agora = new Date().toISOString().replace('T', ' ').replace('Z', '')

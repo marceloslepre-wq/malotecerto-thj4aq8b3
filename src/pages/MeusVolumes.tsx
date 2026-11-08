@@ -15,7 +15,12 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
 import { useToast } from '@/hooks/use-toast'
-import { formatarData, formatarDataHora, formatarMoeda } from '@/lib/formatters'
+import {
+  formatarData,
+  formatarDataHora,
+  formatarMoeda,
+  rotuloSituacaoVolume,
+} from '@/lib/formatters'
 import { listarMeusVolumes, cancelarVolume } from '@/services/volumes'
 import { buscarNomesUsuarios } from '@/services/nomesUsuarios'
 import { getErrorMessage } from '@/lib/pocketbase/errors'
@@ -75,7 +80,7 @@ export default function MeusVolumes() {
     carregar()
   }, [carregar])
 
-  const ativos = useMemo(() => volumes.filter((v) => v.situacao === 'na_loja'), [volumes])
+  const ativos = useMemo(() => volumes.filter((v) => v.situacao !== 'cancelado'), [volumes])
   const totalAtivos = ativos.reduce((s, v) => s + (v.valor || 0), 0)
 
   const abrirCancelar = (volume: Volume) => {
@@ -123,7 +128,7 @@ export default function MeusVolumes() {
       <div className="flex items-center justify-between rounded-xl bg-[#173A5F] text-white px-4 py-3">
         <div className="flex items-center gap-2 text-sm font-semibold">
           <Package className="w-4 h-4" />
-          {ativos.length} volume(s) na loja
+          {ativos.length} volume(s) sob sua custódia
         </div>
         <div className="text-lg font-bold">{formatarMoeda(totalAtivos)}</div>
       </div>
@@ -162,8 +167,8 @@ export default function MeusVolumes() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-2">
                       <IdentificacaoVolume volume={v} className="text-sm" />
-                      <Badge className={cnBadge(cancelado)}>
-                        {cancelado ? 'Cancelado' : 'Na loja'}
+                      <Badge className={cnBadge(cancelado, v.situacao)}>
+                        {cancelado ? 'Cancelado' : rotuloSituacaoVolume(v.situacao)}
                       </Badge>
                     </div>
                     <p className="text-xs text-[#5B6675] mt-0.5">
@@ -286,8 +291,18 @@ function cnCard(cancelado: boolean): string {
   ].join(' ')
 }
 
-function cnBadge(cancelado: boolean): string {
-  return cancelado
-    ? 'bg-red-100 text-red-700 hover:bg-red-100'
-    : 'bg-emerald-100 text-emerald-700 hover:bg-emerald-100'
+function cnBadge(cancelado: boolean, situacao?: string): string {
+  if (cancelado) {
+    return 'bg-red-100 text-red-700 hover:bg-red-100'
+  }
+  if (situacao === 'com_financeiro' || situacao === 'no_cofre') {
+    return 'bg-indigo-100 text-indigo-700 hover:bg-indigo-100'
+  }
+  if (situacao === 'com_gestor') {
+    return 'bg-purple-100 text-purple-700 hover:bg-purple-100'
+  }
+  if (situacao === 'com_motorista') {
+    return 'bg-blue-100 text-blue-700 hover:bg-blue-100'
+  }
+  return 'bg-emerald-100 text-emerald-700 hover:bg-emerald-100'
 }

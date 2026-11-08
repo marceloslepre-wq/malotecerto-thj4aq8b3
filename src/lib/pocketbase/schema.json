@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-08T15:25:45.766Z",
+  "generatedAt": "2026-11-08T15:49:20.717Z",
   "collections": [
     {
       "name": "users",
@@ -311,7 +311,8 @@
             "no_cofre",
             "com_gestor",
             "em_entrega",
-            "divergencia"
+            "divergencia",
+            "com_financeiro"
           ]
         },
         {

@@ -129,6 +129,12 @@ export const SITUACOES_VOLUME: Record<
     text: 'text-indigo-700',
     border: 'border-indigo-200',
   },
+  com_financeiro: {
+    label: 'No cofre do galpão',
+    bg: 'bg-indigo-50',
+    text: 'text-indigo-700',
+    border: 'border-indigo-200',
+  },
   com_gestor: {
     label: 'Com o gestor',
     bg: 'bg-purple-50',
