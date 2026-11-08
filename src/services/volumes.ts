@@ -26,10 +26,19 @@ const idUsuarioLogado = (): string => pb.authStore.record?.id || ''
  */
 export async function salvarFechamento(dados: SalvarFechamentoInput): Promise<Fechamento> {
   const usuarioId = idUsuarioLogado()
+  const usuarioLoja = (pb.authStore.record as { loja?: string } | null)?.loja || ''
 
-  const fechamento = await pb.collection('fechamentos').create<Fechamento>({
+  const payload: { data_movimento: string; loja?: string; criado_por?: string } = {
     data_movimento: dados.data_movimento,
-  })
+  }
+  if (usuarioLoja) {
+    payload.loja = usuarioLoja
+  }
+  if (usuarioId) {
+    payload.criado_por = usuarioId
+  }
+
+  const fechamento = await pb.collection('fechamentos').create<Fechamento>(payload)
 
   for (const v of dados.volumes) {
     const form = new FormData()

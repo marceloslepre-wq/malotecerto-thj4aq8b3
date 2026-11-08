@@ -1,5 +1,5 @@
-onRecordCreate((e) => {
-  const auth = e.requestInfo().auth
+onRecordCreateRequest((e) => {
+  const auth = e.auth
   if (!auth || auth.id === '') {
     throw new ForbiddenError('Faça login para registrar um fechamento.')
   }
@@ -9,13 +9,16 @@ onRecordCreate((e) => {
     throw new ForbiddenError('Apenas Caixa ou Gestor podem registrar fechamentos.')
   }
 
-  // A loja do fechamento é sempre a loja do usuário caixa
+  // A loja do fechamento é a loja do usuário ou a loja informada explicitamente
   let lojaUsuario = auth.getString('loja')
   if (!lojaUsuario && e.record.getString('loja')) {
     lojaUsuario = e.record.getString('loja')
   }
   if (role === 'caixa' && !lojaUsuario) {
     throw new BadRequestError('Seu usuário não possui loja vinculada. Fale com o Gestor.')
+  }
+  if (!lojaUsuario) {
+    throw new BadRequestError('Informe a loja do fechamento.')
   }
   e.record.set('loja', lojaUsuario)
 
