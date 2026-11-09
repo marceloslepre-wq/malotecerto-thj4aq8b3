@@ -19,10 +19,13 @@ import { rotuloPapel } from '@/lib/formatters'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import pb from '@/lib/pocketbase/client'
+import { useContadoresOperacionais } from '@/hooks/useContadoresOperacionais'
+import { PackageCheck, Send } from 'lucide-react'
 
 export default function Inicio() {
   const { user } = useAuth()
   const navigate = useNavigate()
+  const { receberPendentes, entregarProntos } = useContadoresOperacionais(user)
 
   const [stats, setStats] = useState({
     lojasAtivas: 0,
@@ -83,6 +86,42 @@ export default function Inicio() {
               ? 'Painel de controle do sistema de custódia e malotes. Gerencie suas lojas, usuários e malotes de transporte.'
               : 'Bem-vindo ao sistema de controle de envelopes e malotes. Suas atividades operacionais começam aqui.'}
           </p>
+
+          {/* Aviso / Banner do topo com os contadores operacionais */}
+          {(receberPendentes > 0 || entregarProntos > 0) && (
+            <div className="mt-4 pt-4 border-t border-white/15 flex flex-wrap items-center gap-2.5">
+              {receberPendentes > 0 && (
+                <button
+                  onClick={() => navigate('/receber')}
+                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-400 text-[#173A5F] font-bold text-xs shadow-md hover:bg-amber-300 transition-colors press-pop"
+                  title="Entregas aguardando sua confirmação"
+                >
+                  <PackageCheck className="w-4 h-4" />
+                  <span>
+                    Receber: <strong>{receberPendentes}</strong>{' '}
+                    {receberPendentes === 1
+                      ? 'entrega aguardando você'
+                      : 'entregas aguardando você'}
+                  </span>
+                  <ArrowRight className="w-3.5 h-3.5 opacity-80" />
+                </button>
+              )}
+              {entregarProntos > 0 && (
+                <button
+                  onClick={() => navigate('/entregar')}
+                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-500 text-white font-bold text-xs shadow-md hover:bg-emerald-400 transition-colors press-pop"
+                  title="Volumes com você prontos para entregar"
+                >
+                  <Send className="w-4 h-4" />
+                  <span>
+                    Entregar: <strong>{entregarProntos}</strong>{' '}
+                    {entregarProntos === 1 ? 'volume pronto' : 'volumes prontos'}
+                  </span>
+                  <ArrowRight className="w-3.5 h-3.5 opacity-80" />
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </div>
 

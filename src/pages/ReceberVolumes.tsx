@@ -255,6 +255,7 @@ export default function ReceberVolumes() {
       setAberta('')
       setConfirmando(false)
       window.dispatchEvent(new CustomEvent('entrega-confirmada'))
+      window.dispatchEvent(new CustomEvent('controle-volumes-atualizado'))
       await carregar()
     } catch (err) {
       toast({

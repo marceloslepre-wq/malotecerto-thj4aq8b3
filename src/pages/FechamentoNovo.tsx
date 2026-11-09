@@ -5,7 +5,18 @@ import { z } from 'zod'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
 import pb from '@/lib/pocketbase/client'
-import { Plus, Trash2, Save, Loader2, Landmark, Package, Image as ImageIcon } from 'lucide-react'
+import {
+  Plus,
+  Trash2,
+  Save,
+  Loader2,
+  Landmark,
+  Package,
+  Image as ImageIcon,
+  Camera,
+  FileImage,
+} from 'lucide-react'
+import { useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -182,6 +193,8 @@ export default function FechamentoNovo() {
   )
   const [carregandoMalotes, setCarregandoMalotes] = useState(false)
   const [previewFotoSheet, setPreviewFotoSheet] = useState<string | null>(null)
+  const inputCameraRef = useRef<HTMLInputElement>(null)
+  const inputGaleriaRef = useRef<HTMLInputElement>(null)
 
   // Ao abrir a tela, busca o usuário logado direto no banco com expand da loja
   useEffect(() => {
@@ -393,6 +406,8 @@ export default function FechamentoNovo() {
         title: 'Fechamento salvo!',
         description: `${volumes.length} volume(s) registrado(s) no valor total de ${formatarMoeda(total)}.`,
       })
+      window.dispatchEvent(new CustomEvent('controle-volumes-atualizado'))
+      window.dispatchEvent(new CustomEvent('entrega-confirmada'))
       navigate('/meus-volumes')
     } catch (err) {
       const msg = getErrorMessage(err)
@@ -755,16 +770,40 @@ export default function FechamentoNovo() {
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="foto" className="text-sm font-semibold text-[#1C2430]">
+            <div className="space-y-2">
+              <Label className="text-sm font-semibold text-[#1C2430] block">
                 Foto do volume fechado *
               </Label>
+
+              {/* Botões de captura no celular: Câmera traseira direta ou Galeria */}
+              <div className="grid grid-cols-2 gap-2 sm:hidden">
+                <Button
+                  type="button"
+                  onClick={() => inputCameraRef.current?.click()}
+                  variant="outline"
+                  className="h-14 rounded-xl border-[#173A5F]/20 hover:bg-[#173A5F]/5 flex flex-col items-center justify-center gap-1 press-pop"
+                >
+                  <Camera className="w-5 h-5 text-[#E4572E]" />
+                  <span className="text-xs font-semibold text-[#173A5F]">Tirar foto (Câmera)</span>
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => inputGaleriaRef.current?.click()}
+                  variant="outline"
+                  className="h-14 rounded-xl border-slate-200 hover:bg-slate-50 flex flex-col items-center justify-center gap-1 press-pop"
+                >
+                  <FileImage className="w-5 h-5 text-[#173A5F]" />
+                  <span className="text-xs font-semibold text-[#5B6675]">Escolher da galeria</span>
+                </Button>
+              </div>
+
+              {/* Input oculto exclusivo para Câmera Traseira no celular */}
               <input
-                id="foto"
+                ref={inputCameraRef}
                 type="file"
                 accept="image/*"
                 capture="environment"
-                className="h-12 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-[#173A5F] file:px-3 file:py-1.5 file:text-white file:text-xs file:font-semibold"
+                className="hidden"
                 onChange={(e) => {
                   const arquivo = e.target.files?.[0]
                   if (arquivo) {
@@ -774,11 +813,52 @@ export default function FechamentoNovo() {
                     } catch (_) {
                       setPreviewFotoSheet(null)
                     }
-                  } else {
-                    setPreviewFotoSheet(null)
                   }
                 }}
               />
+
+              {/* Input oculto para Galeria no celular */}
+              <input
+                ref={inputGaleriaRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const arquivo = e.target.files?.[0]
+                  if (arquivo) {
+                    form.setValue('foto', arquivo, { shouldValidate: true })
+                    try {
+                      setPreviewFotoSheet(URL.createObjectURL(arquivo))
+                    } catch (_) {
+                      setPreviewFotoSheet(null)
+                    }
+                  }
+                }}
+              />
+
+              {/* Input padrão visível em telas maiores (desktop) ou como alternativa */}
+              <div className="hidden sm:block">
+                <input
+                  id="foto"
+                  type="file"
+                  accept="image/*"
+                  className="h-12 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-[#173A5F] file:px-3 file:py-1.5 file:text-white file:text-xs file:font-semibold cursor-pointer"
+                  onChange={(e) => {
+                    const arquivo = e.target.files?.[0]
+                    if (arquivo) {
+                      form.setValue('foto', arquivo, { shouldValidate: true })
+                      try {
+                        setPreviewFotoSheet(URL.createObjectURL(arquivo))
+                      } catch (_) {
+                        setPreviewFotoSheet(null)
+                      }
+                    } else {
+                      setPreviewFotoSheet(null)
+                    }
+                  }}
+                />
+              </div>
+
               {previewFotoSheet && (
                 <div className="mt-2 flex items-center gap-3 p-2 bg-slate-50 border border-slate-200 rounded-xl">
                   <img

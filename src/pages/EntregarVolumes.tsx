@@ -190,6 +190,8 @@ export default function EntregarVolumes() {
         description: 'Aguardando a confirmação de quem recebe.',
       })
       await carregar()
+      window.dispatchEvent(new CustomEvent('controle-volumes-atualizado'))
+      window.dispatchEvent(new CustomEvent('entrega-confirmada'))
     } catch (err) {
       toast({
         title: 'Erro ao criar a entrega',
@@ -210,6 +212,8 @@ export default function EntregarVolumes() {
         description: 'Os volumes voltaram para a sua responsabilidade.',
       })
       await carregar()
+      window.dispatchEvent(new CustomEvent('controle-volumes-atualizado'))
+      window.dispatchEvent(new CustomEvent('entrega-confirmada'))
     } catch (err) {
       toast({
         title: 'Erro ao cancelar a entrega',

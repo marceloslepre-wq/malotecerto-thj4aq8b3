@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
-import pb from '@/lib/pocketbase/client'
 import ErrorBoundary from './ErrorBoundary'
 import {
   Home,
@@ -20,14 +19,14 @@ import {
 import { cn } from '@/lib/utils'
 import { rotuloPapel } from '@/lib/formatters'
 import { Button } from '@/components/ui/button'
-import type { Entrega } from '@/types/entregas'
+import { useContadoresOperacionais } from '@/hooks/useContadoresOperacionais'
 
 export default function Layout() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const [isScrolled, setIsScrolled] = useState(false)
-  const [entregasPendentes, setEntregasPendentes] = useState(0)
+  const { receberPendentes, entregarProntos } = useContadoresOperacionais(user)
 
   useEffect(() => {
     const handleScroll = () => {
@@ -36,38 +35,6 @@ export default function Layout() {
     window.addEventListener('scroll', handleScroll)
     return () => window.removeEventListener('scroll', handleScroll)
   }, [])
-
-  // Quantidade de entregas aguardando a MINHA confirmação (badge no menu)
-  useEffect(() => {
-    if (!user || !['motorista', 'financeiro', 'gestor'].includes(user.role)) {
-      setEntregasPendentes(0)
-      return
-    }
-    let ativo = true
-    const carregar = () => {
-      pb.collection('entregas')
-        .getList<Entrega>(1, 1, {
-          filter: `recebeu_por = "${user.id}" && situacao = "aguardando"`,
-        })
-        .then((res) => {
-          if (ativo) setEntregasPendentes(res.totalItems)
-        })
-        .catch(() => {})
-    }
-    carregar()
-    const timer = setInterval(carregar, 30000)
-
-    const aoAtualizar = () => {
-      carregar()
-    }
-    window.addEventListener('entrega-confirmada', aoAtualizar)
-
-    return () => {
-      ativo = false
-      clearInterval(timer)
-      window.removeEventListener('entrega-confirmada', aoAtualizar)
-    }
-  }, [user, location.pathname])
 
   if (!user) {
     return (
@@ -79,18 +46,19 @@ export default function Layout() {
 
   const isGestor = user.role === 'gestor'
   const isCaixa = user.role === 'caixa'
-  const podeEntregar = ['caixa', 'motorista', 'financeiro'].includes(user.role)
-  const podeReceber = ['motorista', 'financeiro', 'gestor'].includes(user.role)
+  const podeEntregar = ['caixa', 'motorista', 'financeiro', 'gestor'].includes(user.role)
+  const podeReceber = ['motorista', 'financeiro', 'gestor', 'caixa'].includes(user.role)
 
-  // Itens de navegação de acordo com o papel
+  // Itens de navegação de acordo com o papel com contadores padronizados
   const navItems: { path: string; label: string; icon: typeof Home; badge?: number }[] = isGestor
     ? [
         { path: '/inicio', label: 'Início', icon: Home },
         { path: '/onde-estao-os-volumes', label: 'Onde estão os volumes', icon: ShieldCheck },
         { path: '/gestor/entregas', label: 'Entregas', icon: Send },
+        { path: '/entregar', label: 'Entregar', icon: Send, badge: entregarProntos },
         { path: '/malotes', label: 'Malotes', icon: Briefcase },
         { path: '/historico', label: 'Histórico', icon: FileText },
-        { path: '/receber', label: 'Receber', icon: PackageCheck, badge: entregasPendentes },
+        { path: '/receber', label: 'Receber', icon: PackageCheck, badge: receberPendentes },
         { path: '/meus-volumes', label: 'Meus volumes', icon: Package },
         { path: '/lojas', label: 'Lojas', icon: Store },
         { path: '/usuarios', label: 'Usuários', icon: Users },
@@ -100,14 +68,14 @@ export default function Layout() {
       ? [
           { path: '/inicio', label: 'Início', icon: Home },
           { path: '/fechamento-novo', label: 'Fechamento', icon: PackagePlus },
-          { path: '/entregar', label: 'Entregar', icon: Send },
+          { path: '/entregar', label: 'Entregar', icon: Send, badge: entregarProntos },
           { path: '/meus-volumes', label: 'Meus volumes', icon: Package },
           { path: '/perfil', label: 'Perfil', icon: User },
         ]
       : [
           { path: '/inicio', label: 'Início', icon: Home },
-          { path: '/entregar', label: 'Entregar', icon: Send },
-          { path: '/receber', label: 'Receber', icon: PackageCheck, badge: entregasPendentes },
+          { path: '/entregar', label: 'Entregar', icon: Send, badge: entregarProntos },
+          { path: '/receber', label: 'Receber', icon: PackageCheck, badge: receberPendentes },
           { path: '/meus-volumes', label: 'Meus volumes', icon: Package },
           { path: '/perfil', label: 'Perfil', icon: User },
         ]
@@ -219,15 +187,29 @@ export default function Layout() {
           </div>
 
           {/* Avatar e Perfil à direita */}
-          <div className="flex items-center gap-3">
-            {podeReceber && entregasPendentes > 0 && (
+          <div className="flex items-center gap-2 sm:gap-3">
+            {podeReceber && receberPendentes > 0 && (
               <button
                 onClick={() => navigate('/receber')}
-                className="flex items-center gap-1.5 rounded-full bg-amber-100 border border-amber-300 px-3 py-1.5 text-xs font-bold text-amber-800 press-pop"
+                className="flex items-center gap-1.5 rounded-full bg-amber-100 border border-amber-300 px-2.5 sm:px-3 py-1.5 text-xs font-bold text-amber-800 press-pop shadow-sm"
                 title="Entregas aguardando sua confirmação"
               >
-                <PackageCheck className="w-4 h-4" />
-                {entregasPendentes} aguardando você
+                <PackageCheck className="w-4 h-4 text-amber-700" />
+                <span>
+                  {receberPendentes} <span className="hidden sm:inline">a receber</span>
+                </span>
+              </button>
+            )}
+            {podeEntregar && entregarProntos > 0 && (
+              <button
+                onClick={() => navigate('/entregar')}
+                className="flex items-center gap-1.5 rounded-full bg-emerald-100 border border-emerald-300 px-2.5 sm:px-3 py-1.5 text-xs font-bold text-emerald-800 press-pop shadow-sm"
+                title="Volumes prontos para entregar"
+              >
+                <Send className="w-4 h-4 text-emerald-700" />
+                <span>
+                  {entregarProntos} <span className="hidden sm:inline">a entregar</span>
+                </span>
               </button>
             )}
             <button

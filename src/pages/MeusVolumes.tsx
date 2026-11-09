@@ -133,6 +133,8 @@ export default function MeusVolumes() {
       })
       setVolumeParaCancelar(null)
       await carregar()
+      window.dispatchEvent(new CustomEvent('controle-volumes-atualizado'))
+      window.dispatchEvent(new CustomEvent('entrega-confirmada'))
     } catch (err) {
       toast({
         title: 'Erro ao cancelar volume',
