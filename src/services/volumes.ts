@@ -116,6 +116,11 @@ export async function cancelarVolume(id: string, motivo: string): Promise<void> 
 
 export interface FiltrosMeusVolumes {
   incluirCancelados?: boolean
+  /**
+   * Se true, exclui volumes que já encerraram seu ciclo de vida
+   * (conferido, conferido_com_diferenca, aberto_pelo_gestor, extraviado).
+   */
+  excluirEncerrados?: boolean
 }
 
 export async function listarMeusVolumes(
@@ -125,6 +130,11 @@ export async function listarMeusVolumes(
   const partes = [`responsavel_atual = "${usuarioId}"`]
   if (!filtros?.incluirCancelados) {
     partes.push('situacao != "cancelado"')
+  }
+  if (filtros?.excluirEncerrados) {
+    partes.push(
+      'situacao != "conferido" && situacao != "conferido_com_diferenca" && situacao != "aberto_pelo_gestor" && situacao != "extraviado"',
+    )
   }
   return await pb.collection('volumes').getFullList<Volume>({
     filter: partes.join(' && '),

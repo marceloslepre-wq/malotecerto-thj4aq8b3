@@ -33,6 +33,10 @@ import { buscarNomesUsuarios } from '@/services/nomesUsuarios'
 import { listarUsuarios } from '@/services/usuarios'
 import { buscarConteudosDosVolumes } from '@/services/volumeConteudo'
 import {
+  buscarConferenciasDosVolumes,
+  VolumeConferenciaRegistro,
+} from '@/services/conferenciaVolume'
+import {
   formatarData,
   formatarDataHora,
   formatarMoeda,
@@ -65,6 +69,8 @@ export default function OndeEstaoOsVolumes() {
   const [modalConferirAberto, setModalConferirAberto] = useState(false)
   // Valor real por volume, lido de volume_conteudo (só Carrega/Gestor consegue ler)
   const [conteudos, setConteudos] = useState<Record<string, number>>({})
+  // Conferências dos volumes para exibir quando encerrado
+  const [conferencias, setConferencias] = useState<Record<string, VolumeConferenciaRegistro>>({})
 
   const carregarDados = useCallback(async () => {
     setCarregando(true)
@@ -83,6 +89,21 @@ export default function OndeEstaoOsVolumes() {
 
       setVolumes(listaVols)
       setUsuarios(listaUsers)
+
+      // Buscar conferências dos volumes encerrados
+      const volsEncerrados = listaVols.filter(
+        (v) =>
+          v.situacao === 'conferido' ||
+          v.situacao === 'conferido_com_diferenca' ||
+          v.situacao === 'aberto_pelo_gestor' ||
+          (v.situacao as string) === 'extraviado',
+      )
+      if (volsEncerrados.length > 0) {
+        const mapaConfs = await buscarConferenciasDosVolumes(volsEncerrados.map((v) => v.id))
+        setConferencias(mapaConfs)
+      } else {
+        setConferencias({})
+      }
 
       // Valor real vem de volume_conteudo; para motorista/financeiro a leitura falha e devolve vazio
       if (veConteudo && listaVols.length > 0) {
@@ -546,8 +567,20 @@ export default function OndeEstaoOsVolumes() {
             {volumesFiltrados.map((v) => {
               const cancelado = v.situacao === 'cancelado'
               const divergencia = v.situacao === 'divergencia'
+              const ehEncerrado =
+                v.situacao === 'conferido' ||
+                v.situacao === 'conferido_com_diferenca' ||
+                v.situacao === 'aberto_pelo_gestor' ||
+                (v.situacao as string) === 'extraviado'
+
+              const conf = conferencias[v.id]
               const nomeResp =
                 v.expand?.responsavel_atual?.name || nomesUsuarios[v.responsavel_atual] || '—'
+              const nomeConferente =
+                conf?.expand?.gestor?.name || conf?.expand?.gestor?.username || nomeResp !== '—'
+                  ? nomeResp
+                  : 'Gestor'
+              const dataConferencia = conf?.created || v.updated || v.created
 
               return (
                 <li
@@ -600,14 +633,26 @@ export default function OndeEstaoOsVolumes() {
                         </span>
                       </div>
 
-                      <div className="flex items-baseline justify-between mt-1.5">
+                      <div className="flex items-baseline justify-between mt-1.5 flex-wrap gap-2">
                         <span className="text-base font-bold text-[#173A5F]">
                           {moedaSe(veConteudo, valorRealDoVolume(v, conteudos, veConteudo))}
                         </span>
                         <div className="flex items-center gap-1 text-xs text-[#5B6675]">
-                          <User className="w-3.5 h-3.5 text-slate-400" />
-                          <span>Com:</span>
-                          <strong className="text-[#173A5F]">{nomeResp}</strong>
+                          {ehEncerrado ? (
+                            <span className="text-emerald-800 font-medium">
+                              Encerrado: conferido por{' '}
+                              <strong className="text-emerald-950 font-semibold">
+                                {nomeConferente}
+                              </strong>{' '}
+                              em {formatarDataHora(dataConferencia)}
+                            </span>
+                          ) : (
+                            <>
+                              <User className="w-3.5 h-3.5 text-slate-400" />
+                              <span>Com:</span>
+                              <strong className="text-[#173A5F]">{nomeResp}</strong>
+                            </>
+                          )}
                         </div>
                       </div>
 

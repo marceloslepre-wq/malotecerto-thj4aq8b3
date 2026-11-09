@@ -94,3 +94,31 @@ export async function buscarConferenciaDoVolume(
     return null
   }
 }
+
+/**
+ * Busca em lote as conferências de uma lista de IDs de volumes.
+ */
+export async function buscarConferenciasDosVolumes(
+  volumesIds: string[],
+): Promise<Record<string, VolumeConferenciaRegistro>> {
+  if (!volumesIds || volumesIds.length === 0) return {}
+  const mapa: Record<string, VolumeConferenciaRegistro> = {}
+  try {
+    const filtro = volumesIds.map((id) => `volume = "${id}"`).join(' || ')
+    const itens = await pb
+      .collection('volume_conferencias')
+      .getFullList<VolumeConferenciaRegistro>({
+        filter: filtro,
+        sort: '-created',
+        expand: 'gestor',
+      })
+    for (const item of itens) {
+      if (item.volume && !mapa[item.volume]) {
+        mapa[item.volume] = item
+      }
+    }
+  } catch (_) {
+    // Retorna o que conseguiu ou vazio
+  }
+  return mapa
+}

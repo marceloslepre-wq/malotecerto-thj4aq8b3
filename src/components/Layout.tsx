@@ -153,7 +153,7 @@ export default function Layout() {
             <LogOut className="w-4 h-4" />
             <span className="text-xs font-medium">Sair do sistema</span>
           </Button>
-          <div className="mt-2 text-center text-[10px] text-white/40 font-mono">v0.0.32</div>
+          <div className="mt-2 text-center text-[10px] text-white/40 font-mono">v0.0.33</div>
         </div>
       </aside>
 

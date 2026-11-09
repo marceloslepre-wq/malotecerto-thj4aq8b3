@@ -67,9 +67,21 @@ export default function MeusVolumes() {
     if (!user?.id) return
     setCarregando(true)
     try {
-      const lista = await listarMeusVolumes(user.id, { incluirCancelados: true })
+      const lista = await listarMeusVolumes(user.id, {
+        incluirCancelados: true,
+        excluirEncerrados: true,
+      })
+      // Garante também no lado cliente que nenhum volume encerrado permaneça
+      const listaSemEncerrados = lista.filter(
+        (v) =>
+          v.situacao !== 'conferido' &&
+          v.situacao !== 'conferido_com_diferenca' &&
+          v.situacao !== 'aberto_pelo_gestor' &&
+          (v.situacao as string) !== 'extraviado',
+      )
+
       const ids: string[] = []
-      for (const v of lista) {
+      for (const v of listaSemEncerrados) {
         if (!v.expand?.criado_por?.name && v.criado_por) ids.push(v.criado_por)
         if (!v.expand?.cancelado_por?.name && v.cancelado_por) ids.push(v.cancelado_por)
       }
@@ -77,11 +89,11 @@ export default function MeusVolumes() {
         const mapa = await buscarNomesUsuarios(ids)
         setNomesUsuarios((prev) => ({ ...prev, ...mapa }))
       }
-      setVolumes(lista)
+      setVolumes(listaSemEncerrados)
 
       // Valor real vem de volume_conteudo (Caixa/Gestor; para os demais a leitura falha e devolve vazio)
-      if (veConteudo && lista.length > 0) {
-        const mapaConteudo = await buscarConteudosDosVolumes(lista.map((v) => v.id))
+      if (veConteudo && listaSemEncerrados.length > 0) {
+        const mapaConteudo = await buscarConteudosDosVolumes(listaSemEncerrados.map((v) => v.id))
         setConteudos(mapaConteudo)
       } else {
         setConteudos({})
@@ -101,7 +113,18 @@ export default function MeusVolumes() {
     carregar()
   }, [carregar])
 
-  const ativos = useMemo(() => volumes.filter((v) => v.situacao !== 'cancelado'), [volumes])
+  const ativos = useMemo(
+    () =>
+      volumes.filter(
+        (v) =>
+          v.situacao !== 'cancelado' &&
+          v.situacao !== 'conferido' &&
+          v.situacao !== 'conferido_com_diferenca' &&
+          v.situacao !== 'aberto_pelo_gestor' &&
+          (v.situacao as string) !== 'extraviado',
+      ),
+    [volumes],
+  )
   const valorDoVolume = (v: Volume): number =>
     veConteudo ? (conteudos[v.id]?.valor ?? v.valor ?? 0) : 0
   const totalAtivos = ativos.reduce((s, v) => s + valorDoVolume(v), 0)

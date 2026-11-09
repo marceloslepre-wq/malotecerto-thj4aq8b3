@@ -85,7 +85,8 @@ export function VolumeDetalhesModal({
     if (
       volume.situacao === 'conferido' ||
       volume.situacao === 'conferido_com_diferenca' ||
-      volume.situacao === 'aberto_pelo_gestor'
+      volume.situacao === 'aberto_pelo_gestor' ||
+      (volume.situacao as string) === 'extraviado'
     ) {
       buscarConferenciaDoVolume(volume.id)
         .then((conf) => {
@@ -268,32 +269,77 @@ export function VolumeDetalhesModal({
           </div>
         )}
 
-        {/* Informações de custódia atual */}
-        <div className="grid grid-cols-2 gap-2 text-xs">
-          <div className="p-2.5 rounded-xl border border-slate-200 bg-white">
-            <span className="text-[#5B6675] block text-[11px]">Responsável atual:</span>
-            <span className="font-semibold text-[#173A5F] flex items-center gap-1 mt-0.5">
-              <User className="w-3.5 h-3.5 text-blue-600" />
-              {nomeResponsavel || volume.expand?.responsavel_atual?.name || '—'}
-            </span>
-          </div>
-          <div className="p-2.5 rounded-xl border border-slate-200 bg-white">
-            <span className="text-[#5B6675] block text-[11px]">Data do movimento:</span>
-            <span className="font-semibold text-[#173A5F] flex items-center gap-1 mt-0.5">
-              <Calendar className="w-3.5 h-3.5 text-slate-500" />
-              {formatarData(volume.expand?.fechamento?.data_movimento || volume.created)}
-            </span>
-          </div>
-          {volume.expand?.fechamento?.expand?.loja?.nome && (
-            <div className="col-span-2 p-2.5 rounded-xl border border-slate-200 bg-white flex items-center gap-1.5 text-xs text-[#5B6675]">
-              <Landmark className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-              <span>Loja de origem:</span>
-              <strong className="text-[#173A5F]">
-                {volume.expand.fechamento.expand.loja.nome}
-              </strong>
+        {/* Informações de custódia atual / encerramento */}
+        {(() => {
+          const ehEncerrado =
+            volume.situacao === 'conferido' ||
+            volume.situacao === 'conferido_com_diferenca' ||
+            volume.situacao === 'aberto_pelo_gestor' ||
+            (volume.situacao as string) === 'extraviado'
+
+          // Nome do responsável pela conferência/encerramento
+          const nomeConferente =
+            conferencia?.expand?.gestor?.name ||
+            conferencia?.expand?.gestor?.username ||
+            nomeResponsavel ||
+            volume.expand?.responsavel_atual?.name ||
+            'Gestor'
+          const dataConferencia = conferencia?.created || volume.updated || volume.created
+
+          return (
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <div
+                className={`p-2.5 rounded-xl border ${
+                  ehEncerrado
+                    ? 'border-emerald-200 bg-emerald-50/50 col-span-2 sm:col-span-1'
+                    : 'border-slate-200 bg-white'
+                }`}
+              >
+                {ehEncerrado ? (
+                  <>
+                    <span className="text-emerald-800 font-medium block text-[11px]">
+                      Encerrado:
+                    </span>
+                    <span className="font-semibold text-emerald-950 flex items-start gap-1 mt-0.5 text-xs">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                      <span>
+                        conferido por {nomeConferente} em {formatarDataHora(dataConferencia)}
+                      </span>
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="text-[#5B6675] block text-[11px]">Responsável atual:</span>
+                    <span className="font-semibold text-[#173A5F] flex items-center gap-1 mt-0.5">
+                      <User className="w-3.5 h-3.5 text-blue-600" />
+                      {nomeResponsavel || volume.expand?.responsavel_atual?.name || '—'}
+                    </span>
+                  </>
+                )}
+              </div>
+              <div
+                className={`p-2.5 rounded-xl border border-slate-200 bg-white ${
+                  ehEncerrado ? 'col-span-2 sm:col-span-1' : ''
+                }`}
+              >
+                <span className="text-[#5B6675] block text-[11px]">Data do movimento:</span>
+                <span className="font-semibold text-[#173A5F] flex items-center gap-1 mt-0.5">
+                  <Calendar className="w-3.5 h-3.5 text-slate-500" />
+                  {formatarData(volume.expand?.fechamento?.data_movimento || volume.created)}
+                </span>
+              </div>
+              {volume.expand?.fechamento?.expand?.loja?.nome && (
+                <div className="col-span-2 p-2.5 rounded-xl border border-slate-200 bg-white flex items-center gap-1.5 text-xs text-[#5B6675]">
+                  <Landmark className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <span>Loja de origem:</span>
+                  <strong className="text-[#173A5F]">
+                    {volume.expand.fechamento.expand.loja.nome}
+                  </strong>
+                </div>
+              )}
             </div>
-          )}
-        </div>
+          )
+        })()}
 
         {/* Alerta de Divergência ou Cancelamento */}
         {divergencia && (
