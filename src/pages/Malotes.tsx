@@ -54,7 +54,7 @@ import {
 } from '@/services/malotes'
 import { listarLojas } from '@/services/lojas'
 import { buscarNomesUsuarios } from '@/services/nomesUsuarios'
-import { liberarMaloteComPin } from '@/services/liberacaoMalote'
+import { ConferirEnvelopeModal } from '@/components/ConferirEnvelopeModal'
 import { useAuth } from '@/context/AuthContext'
 import type { Malote, Loja, Volume } from '@/types/database'
 import { SITUACOES_MALOTE, SituacaoMalote, formatarDataHora } from '@/lib/formatters'
@@ -107,13 +107,8 @@ export default function Malotes() {
   const [isToggling, setIsToggling] = useState(false)
 
   // Diálogo de Abrir e Liberar Malote (Gestor)
-  const [maloteParaLiberar, setMaloteParaLiberar] = useState<{
-    malote: Malote
-    volume: Volume
-  } | null>(null)
-  const [pinLiberacao, setPinLiberacao] = useState('')
-  const [erroPinLiberacao, setErroPinLiberacao] = useState<string | null>(null)
-  const [liberando, setLiberando] = useState(false)
+  const [volumeParaConferir, setVolumeParaConferir] = useState<Volume | null>(null)
+  const [modalConferirAberto, setModalConferirAberto] = useState(false)
 
   const carregarDados = useCallback(async () => {
     try {
@@ -394,32 +389,6 @@ export default function Malotes() {
     }
   }
 
-  const handleExecutarLiberacao = async () => {
-    if (!maloteParaLiberar) return
-    if (!pinLiberacao || pinLiberacao.length < 4) {
-      setErroPinLiberacao('Digite o seu PIN de 4 a 6 dígitos.')
-      return
-    }
-
-    setLiberando(true)
-    setErroPinLiberacao(null)
-    try {
-      const res = await liberarMaloteComPin(maloteParaLiberar.volume.id, pinLiberacao)
-      toast({
-        title: 'Malote liberado!',
-        description: res.mensagem || 'Malote liberado com sucesso e disponível para uso.',
-      })
-      setMaloteParaLiberar(null)
-      setPinLiberacao('')
-      await carregarDados()
-    } catch (err) {
-      const msg = getErrorMessage(err)
-      setErroPinLiberacao(msg)
-    } finally {
-      setLiberando(false)
-    }
-  }
-
   const malotesFiltrados = malotes.filter((m) => {
     const termo = busca.toLowerCase()
     return (
@@ -616,9 +585,8 @@ export default function Malotes() {
                         type="button"
                         size="sm"
                         onClick={() => {
-                          setMaloteParaLiberar({ malote: m, volume: volAtual! })
-                          setPinLiberacao('')
-                          setErroPinLiberacao(null)
+                          setVolumeParaConferir(volAtual!)
+                          setModalConferirAberto(true)
                         }}
                         className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg h-9 px-3 text-xs font-semibold shrink-0 gap-1.5 press-pop shadow-sm"
                       >
@@ -904,96 +872,18 @@ export default function Malotes() {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Modal de Abrir e Liberar Malote com PIN */}
-      <Dialog
-        open={!!maloteParaLiberar}
-        onOpenChange={(open) => {
-          if (!open) {
-            setMaloteParaLiberar(null)
-            setPinLiberacao('')
-            setErroPinLiberacao(null)
-          }
+      {/* Modal de Conferência e Liberação do Malote pelo Gestor */}
+      <ConferirEnvelopeModal
+        volume={volumeParaConferir}
+        aberto={modalConferirAberto}
+        onOpenChange={(aberto) => {
+          setModalConferirAberto(aberto)
+          if (!aberto) setVolumeParaConferir(null)
         }}
-      >
-        <DialogContent className="sm:max-w-md bg-white rounded-2xl p-6">
-          <DialogHeader>
-            <DialogTitle className="text-lg font-bold text-[#173A5F] flex items-center gap-2">
-              <Unlock className="w-5 h-5 text-emerald-600" />
-              Abrir e Liberar Malote {maloteParaLiberar?.malote.codigo}
-            </DialogTitle>
-            <DialogDescription className="text-xs text-[#5B6675]">
-              Ao abrir o malote, o lacre atual{' '}
-              <strong className="font-mono text-slate-800">
-                {maloteParaLiberar?.volume.lacre}
-              </strong>{' '}
-              será rompido e o malote voltará à situação <strong>"Disponível"</strong> para a loja.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-4 pt-2">
-            <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 space-y-1">
-              <p className="font-semibold">Atenção:</p>
-              <p>
-                Confira o conteúdo físico antes de romper o lacre e confirmar com seu PIN de Gestor.
-              </p>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label
-                htmlFor="pin_liberacao"
-                className="text-sm font-semibold text-[#1C2430] flex items-center gap-1.5"
-              >
-                <KeyRound className="w-4 h-4 text-[#173A5F]" />
-                PIN de confirmação do Gestor *
-              </Label>
-              <Input
-                id="pin_liberacao"
-                type="password"
-                inputMode="numeric"
-                maxLength={6}
-                placeholder="Digite seu PIN (4 a 6 dígitos)"
-                value={pinLiberacao}
-                onChange={(e) => {
-                  setPinLiberacao(e.target.value.replace(/\D/g, ''))
-                  setErroPinLiberacao(null)
-                }}
-                className="h-12 rounded-xl text-center text-lg font-mono tracking-widest border-slate-300 focus-visible:ring-[#173A5F]"
-                autoFocus
-              />
-              {erroPinLiberacao && (
-                <p className="text-xs text-red-600 font-medium">{erroPinLiberacao}</p>
-              )}
-            </div>
-          </div>
-
-          <DialogFooter className="pt-3 gap-2 sm:gap-0">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setMaloteParaLiberar(null)}
-              disabled={liberando}
-              className="h-12 rounded-xl border-slate-200"
-            >
-              Cancelar
-            </Button>
-            <Button
-              type="button"
-              onClick={handleExecutarLiberacao}
-              disabled={liberando || pinLiberacao.length < 4}
-              className="h-12 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold press-pop"
-            >
-              {liberando ? (
-                <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Liberando...
-                </>
-              ) : (
-                'Confirmar e Liberar Malote'
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        onConferido={() => {
+          carregarDados()
+        }}
+      />
     </div>
   )
 }

@@ -156,25 +156,26 @@ export function VolumeDetalhesModal({
           </p>
         </DialogHeader>
 
-        {/* Botão de Conferência do Envelope pelo Gestor quando o volume estiver com_gestor */}
-        {user?.role === 'gestor' &&
-          volume.tipo === 'envelope_banco' &&
-          volume.situacao === 'com_gestor' &&
-          onAbrirConferencia && (
-            <div className="p-3 rounded-xl bg-purple-50 border border-purple-200 flex items-center justify-between gap-3">
-              <div className="text-xs text-purple-950">
-                <strong className="block font-bold">Envelope pronto para conferência</strong>
-                Confira o dinheiro contado, valide os documentos e assine com seu PIN.
-              </div>
-              <Button
-                type="button"
-                onClick={() => onAbrirConferencia(volume)}
-                className="bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs rounded-xl h-9 px-4 shrink-0 shadow-sm"
-              >
-                Conferir envelope
-              </Button>
+        {/* Botão de Conferência pelo Gestor quando o volume estiver com_gestor (envelope ou malote) */}
+        {user?.role === 'gestor' && volume.situacao === 'com_gestor' && onAbrirConferencia && (
+          <div className="p-3 rounded-xl bg-purple-50 border border-purple-200 flex items-center justify-between gap-3">
+            <div className="text-xs text-purple-950">
+              <strong className="block font-bold">
+                {volume.tipo === 'malote_lacre'
+                  ? 'Malote pronto para conferência e liberação'
+                  : 'Envelope pronto para conferência'}
+              </strong>
+              Confira o dinheiro contado, valide os documentos e assine com seu PIN.
             </div>
-          )}
+            <Button
+              type="button"
+              onClick={() => onAbrirConferencia(volume)}
+              className="bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs rounded-xl h-9 px-4 shrink-0 shadow-sm"
+            >
+              {volume.tipo === 'malote_lacre' ? 'Conferir e liberar malote' : 'Conferir envelope'}
+            </Button>
+          </div>
+        )}
 
         {/* Foto e dados principais */}
         <div className="mt-3 flex gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
@@ -372,26 +373,34 @@ export function VolumeDetalhesModal({
                   <div
                     className={[
                       'rounded-xl p-3 border transition-all',
-                      ehErro
-                        ? 'border-red-200 bg-red-50/70 text-red-900'
-                        : ehAtual
-                          ? 'border-blue-300 bg-blue-50/80 shadow-sm'
-                          : ehConcluida
-                            ? 'border-slate-200 bg-white'
-                            : 'border-slate-100 bg-slate-50/60 opacity-60',
+                      etapa.variante === 'perigo'
+                        ? 'border-red-300 bg-red-50/90 text-red-900 shadow-xs'
+                        : etapa.variante === 'sucesso'
+                          ? 'border-emerald-300 bg-emerald-50/90 text-emerald-950 shadow-xs'
+                          : ehErro
+                            ? 'border-red-200 bg-red-50/70 text-red-900'
+                            : ehAtual
+                              ? 'border-blue-300 bg-blue-50/80 shadow-sm'
+                              : ehConcluida
+                                ? 'border-slate-200 bg-white'
+                                : 'border-slate-100 bg-slate-50/60 opacity-60',
                     ].join(' ')}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <p
                         className={[
                           'text-xs font-bold leading-snug',
-                          ehErro
-                            ? 'text-red-900'
-                            : ehAtual
-                              ? 'text-blue-900'
-                              : ehConcluida
-                                ? 'text-[#173A5F]'
-                                : 'text-slate-500',
+                          etapa.variante === 'perigo'
+                            ? 'text-red-600'
+                            : etapa.variante === 'sucesso'
+                              ? 'text-emerald-700'
+                              : ehErro
+                                ? 'text-red-900'
+                                : ehAtual
+                                  ? 'text-blue-900'
+                                  : ehConcluida
+                                    ? 'text-[#173A5F]'
+                                    : 'text-slate-500',
                         ].join(' ')}
                       >
                         {etapa.titulo}
@@ -407,14 +416,20 @@ export function VolumeDetalhesModal({
                       <p
                         className={[
                           'text-[11px] mt-1',
-                          ehErro ? 'text-red-800' : 'text-[#5B6675]',
+                          etapa.variante === 'perigo'
+                            ? 'text-red-700'
+                            : etapa.variante === 'sucesso'
+                              ? 'text-emerald-800'
+                              : ehErro
+                                ? 'text-red-800'
+                                : 'text-[#5B6675]',
                         ].join(' ')}
                       >
                         {etapa.detalhes}
                       </p>
                     )}
 
-                    {ehAtual && (
+                    {ehAtual && !etapa.variante && (
                       <span className="inline-block mt-1 text-[10px] uppercase font-bold text-blue-700 bg-blue-100 px-1.5 py-0.5 rounded">
                         Etapa atual
                       </span>
@@ -435,6 +450,7 @@ interface EtapaRastreio {
   detalhes?: string
   dataHora?: string
   status: 'concluida' | 'atual' | 'erro' | 'futura'
+  variante?: 'sucesso' | 'alerta' | 'perigo'
 }
 
 function construirLinhaDoTempo(
@@ -445,6 +461,7 @@ function construirLinhaDoTempo(
   veConteudo?: boolean,
   valorReal?: number,
   resumoDocs?: string,
+  conferencia?: VolumeConferenciaRegistro | null,
 ): EtapaRastreio[] {
   const etapas: EtapaRastreio[] = []
 
@@ -502,23 +519,36 @@ function construirLinhaDoTempo(
     } else if (acao === 'liberacao_malote') {
       etapas.push({
         titulo: `Aberto e liberado pelo Gestor (${nomeUser})`,
-        detalhes: h.detalhes || 'Malote liberado para novo uso',
+        detalhes: h.detalhes || 'Malote liberado para novo uso e lacre rompido',
         dataHora: dataHoraStr,
         status: 'concluida',
       })
     } else if (acao === 'conferido') {
+      // Extrai valor contado dos detalhes ou da conferencia
+      let valorX = conferencia?.valor_contado ?? valorReal ?? 0
+      const match = (h.detalhes || '').match(/R\$\s*([\d.,]+)/)
+      const valorStr = match ? `R$ ${match[1]}` : formatarMoeda(valorX)
+
       etapas.push({
-        titulo: `Envelope conferido pelo Gestor (${nomeUser})`,
-        detalhes: h.detalhes || 'Valores e documentos conferidos com sucesso',
+        titulo: `Conferido pelo gestor: ${valorStr}`,
+        detalhes:
+          h.detalhes || 'Valores e documentos conferidos com sucesso (100% de conformidade)',
         dataHora: dataHoraStr,
         status: 'concluida',
+        variante: 'sucesso',
       })
     } else if (acao === 'conferido_com_diferenca') {
+      let difX = conferencia?.diferenca ?? 0
+      const match = (h.detalhes || '').match(/Diferença:\s*R\$\s*([-\d.,]+)/i)
+      const difStr = match ? `R$ ${match[1]}` : formatarMoeda(difX)
+
       etapas.push({
-        titulo: `Envelope conferido com diferença pelo Gestor (${nomeUser})`,
-        detalhes: h.detalhes || 'Conferência final com registro de divergência',
+        titulo: `Conferido com diferença de ${difStr}`,
+        detalhes:
+          h.detalhes || 'Conferência final concluída com divergência registrada no histórico',
         dataHora: dataHoraStr,
         status: 'concluida',
+        variante: 'perigo',
       })
     } else if (acao === 'envio_entrega') {
       etapas.push({
@@ -568,30 +598,57 @@ function construirLinhaDoTempo(
   }
 
   // Gestor
-  const jaTemGestor = etapas.some((e) => e.titulo.toLowerCase().includes('gestor'))
-  if (!jaTemGestor) {
-    if (situacao === 'com_gestor') {
+  const jaTemEtapaConferido = etapas.some(
+    (e) =>
+      e.titulo.toLowerCase().startsWith('conferido pelo gestor') ||
+      e.titulo.toLowerCase().startsWith('conferido com diferença'),
+  )
+
+  if (!jaTemEtapaConferido) {
+    if (situacao === 'conferido') {
+      const vX = conferencia?.valor_contado ?? valorReal ?? 0
+      etapas.push({
+        titulo: `Conferido pelo gestor: ${formatarMoeda(vX)}`,
+        detalhes: 'Conferência final concluída com 100% de conformidade',
+        status: 'concluida',
+        variante: 'sucesso',
+      })
+    } else if (situacao === 'conferido_com_diferenca') {
+      const dX = conferencia?.diferenca ?? 0
+      etapas.push({
+        titulo: `Conferido com diferença de ${formatarMoeda(dX)}`,
+        detalhes: 'Conferência final concluída com divergência registrada no histórico',
+        status: 'concluida',
+        variante: 'perigo',
+      })
+    } else if (situacao === 'aberto_pelo_gestor') {
+      if (conferencia) {
+        if (conferencia.resultado === 'conferido') {
+          etapas.push({
+            titulo: `Conferido pelo gestor: ${formatarMoeda(conferencia.valor_contado)}`,
+            detalhes: 'Malote conferido e liberado com 100% de conformidade',
+            status: 'concluida',
+            variante: 'sucesso',
+          })
+        } else {
+          etapas.push({
+            titulo: `Conferido com diferença de ${formatarMoeda(conferencia.diferenca)}`,
+            detalhes: 'Malote conferido com divergência e liberado pelo gestor',
+            status: 'concluida',
+            variante: 'perigo',
+          })
+        }
+      } else {
+        etapas.push({
+          titulo: `Aberto e liberado pelo gestor ${nomeResponsavel || 'Marcelo'}`,
+          detalhes: 'Malote liberado e lacre rompido',
+          status: 'concluida',
+        })
+      }
+    } else if (situacao === 'com_gestor') {
       etapas.push({
         titulo: `Entregue ao gestor ${nomeResponsavel || 'Marcelo'}`,
         detalhes: 'Em posse do gestor para conferência final',
-        status: 'atual',
-      })
-    } else if (situacao === 'aberto_pelo_gestor') {
-      etapas.push({
-        titulo: `Aberto e conferido pelo gestor ${nomeResponsavel || 'Marcelo'}`,
-        detalhes: 'Conferência final concluída',
-        status: 'atual',
-      })
-    } else if (situacao === 'conferido') {
-      etapas.push({
-        titulo: `Envelope conferido pelo gestor ${nomeResponsavel || 'Marcelo'}`,
-        detalhes: 'Conferência final concluída com 100% de conformidade',
-        status: 'atual',
-      })
-    } else if (situacao === 'conferido_com_diferenca') {
-      etapas.push({
-        titulo: `Envelope conferido com diferença pelo gestor ${nomeResponsavel || 'Marcelo'}`,
-        detalhes: 'Conferência final concluída com registro de divergência',
         status: 'atual',
       })
     } else if (situacao !== 'cancelado' && situacao !== 'divergencia') {

@@ -531,25 +531,25 @@ export default function OndeEstaoOsVolumes() {
                         )}
                       </div>
 
-                      {/* Botão para o Gestor conferir envelope quando estiver 'com_gestor' */}
-                      {user?.role === 'gestor' &&
-                        v.tipo === 'envelope_banco' &&
-                        v.situacao === 'com_gestor' && (
-                          <div className="mt-2 pt-2 border-t border-purple-100 flex justify-end">
-                            <Button
-                              type="button"
-                              size="sm"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                setVolumeParaConferir(v)
-                                setModalConferirAberto(true)
-                              }}
-                              className="bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs rounded-xl h-8 px-3 shadow-sm"
-                            >
-                              Conferir envelope
-                            </Button>
-                          </div>
-                        )}
+                      {/* Botão para o Gestor conferir envelope ou malote quando estiver 'com_gestor' */}
+                      {user?.role === 'gestor' && v.situacao === 'com_gestor' && (
+                        <div className="mt-2 pt-2 border-t border-purple-100 flex justify-end">
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setVolumeParaConferir(v)
+                              setModalConferirAberto(true)
+                            }}
+                            className="bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs rounded-xl h-8 px-3 shadow-sm"
+                          >
+                            {v.tipo === 'malote_lacre'
+                              ? 'Conferir e liberar malote'
+                              : 'Conferir envelope'}
+                          </Button>
+                        </div>
+                      )}
                     </div>
 
                     <ChevronRight className="w-5 h-5 text-slate-400 self-center shrink-0" />

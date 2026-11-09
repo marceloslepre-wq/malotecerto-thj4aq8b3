@@ -32,6 +32,7 @@ import {
   rotuloTipoDocumento,
 } from '@/services/volumeConteudo'
 import { conferirEnvelope, type DocumentoConferidoInput } from '@/services/conferenciaVolume'
+import { liberarMaloteComConferencia } from '@/services/liberacaoMalote'
 import { dispararAtualizacaoContadores } from '@/hooks/useContadoresOperacionais'
 import { toast } from '@/hooks/use-toast'
 import type { Volume } from '@/types/database'
@@ -91,8 +92,18 @@ export function ConferirEnvelopeModal({
         if (!ativo) return
         setConteudo(c)
 
-        // Inicializa itens de documentos baseados no que a Caixa informou
-        const docs = c?.documentos || []
+        // Inicializa itens de documentos baseados no que a Caixa informou no volume_conteudo
+        // ou no campo texto legado de volume.documentos
+        let docs = c?.documentos || []
+        if (docs.length === 0 && volume.documentos) {
+          try {
+            const parsed = JSON.parse(volume.documentos)
+            if (Array.isArray(parsed)) docs = parsed
+          } catch {
+            /* intentionally ignored */
+          }
+        }
+
         const itens: ItemDocConferencia[] = docs.map((d) => ({
           tipo: d.tipo,
           descricao: d.descricao || '',
@@ -209,35 +220,71 @@ export function ConferirEnvelopeModal({
         confere: d.confere && d.quantidadeContada === d.quantidadeDeclarada,
       }))
 
-      const res = await conferirEnvelope(volume.id, {
-        valor_contado: valorContado,
-        documentos_conferidos: payloadDocs,
-        observacao: observacao.trim() || undefined,
-        pin: pin.trim(),
-      })
+      const ehMalote = volume.tipo === 'malote_lacre'
+      let resultadoConferencia: 'conferido' | 'conferido_com_diferenca' = 'conferido'
+      let diferencaGravada = 0
+
+      if (ehMalote) {
+        const res = await liberarMaloteComConferencia(volume.id, {
+          valor_contado: valorContado,
+          documentos_conferidos: payloadDocs,
+          observacao: observacao.trim() || undefined,
+          pin: pin.trim(),
+        })
+        resultadoConferencia =
+          res.resultado || (haDiferencaGeral ? 'conferido_com_diferenca' : 'conferido')
+        diferencaGravada = res.diferenca ?? diferencaValor
+
+        toast({
+          title:
+            resultadoConferencia === 'conferido'
+              ? 'Malote conferido e liberado!'
+              : 'Malote conferido com diferença!',
+          description:
+            resultadoConferencia === 'conferido'
+              ? 'Valores conferem 100%. Lacre rompido e malote liberado como disponível.'
+              : `Registrado com diferença de ${formatarMoeda(diferencaGravada)}. Malote liberado como disponível.`,
+          variant: resultadoConferencia === 'conferido' ? 'default' : 'destructive',
+        })
+
+        if (volume && onVolumeAtualizado) {
+          onVolumeAtualizado({
+            ...volume,
+            situacao: 'aberto_pelo_gestor',
+          })
+        }
+      } else {
+        const res = await conferirEnvelope(volume.id, {
+          valor_contado: valorContado,
+          documentos_conferidos: payloadDocs,
+          observacao: observacao.trim() || undefined,
+          pin: pin.trim(),
+        })
+        resultadoConferencia = res.resultado
+        diferencaGravada = res.diferenca
+
+        if (res.resultado === 'conferido') {
+          toast({
+            title: 'Envelope conferido!',
+            description: 'Todos os valores e documentos conferem com o declarado pela loja.',
+          })
+        } else {
+          toast({
+            title: 'Conferido com diferença',
+            description: `Gravado com divergência de ${formatarMoeda(res.diferenca)}. Registrado no histórico permanente.`,
+            variant: 'destructive',
+          })
+        }
+
+        if (volume && onVolumeAtualizado) {
+          onVolumeAtualizado({
+            ...volume,
+            situacao: res.resultado,
+          })
+        }
+      }
 
       dispararAtualizacaoContadores()
-
-      if (res.resultado === 'conferido') {
-        toast({
-          title: 'Envelope conferido!',
-          description: 'Todos os valores e documentos conferem com o declarado pela loja.',
-        })
-      } else {
-        toast({
-          title: 'Conferido com diferença',
-          description: `Gravado com divergência de ${formatarMoeda(res.diferenca)}. Registrado no histórico permanente.`,
-          variant: 'destructive',
-        })
-      }
-
-      if (volume && onVolumeAtualizado) {
-        onVolumeAtualizado({
-          ...volume,
-          situacao: res.resultado,
-        })
-      }
-
       onOpenChange(false)
       onConferido?.()
     } catch (err: any) {
@@ -253,6 +300,8 @@ export function ConferirEnvelopeModal({
     }
   }
 
+  const ehMalote = volume.tipo === 'malote_lacre'
+
   return (
     <Dialog open={aberto} onOpenChange={onOpenChange}>
       <DialogContent className="rounded-2xl max-w-xl max-h-[92vh] overflow-y-auto p-5 sm:p-6">
@@ -260,13 +309,14 @@ export function ConferirEnvelopeModal({
           <div className="flex items-center justify-between gap-2">
             <DialogTitle className="text-xl font-bold text-[#173A5F] flex items-center gap-2">
               <ShieldCheck className="w-5 h-5 text-purple-600" />
-              Conferir envelope do banco
+              {ehMalote ? 'Conferir e liberar malote' : 'Conferir envelope do banco'}
             </DialogTitle>
             <Badge className="bg-purple-100 text-purple-700">Com o gestor</Badge>
           </div>
           <DialogDescription className="text-xs text-[#5B6675]">
-            Conferência final do envelope. Declare o valor em dinheiro contado, audite os documentos
-            e assine com seu PIN.
+            {ehMalote
+              ? 'Conferência obrigatória do malote antes da liberação. Declare o dinheiro contado, confira os documentos e confirme com seu PIN de Gestor. O lacre será rompido e o malote liberado como disponível.'
+              : 'Conferência final do envelope. Declare o valor em dinheiro contado, audite os documentos e assine com seu PIN.'}
           </DialogDescription>
         </DialogHeader>
 
@@ -290,7 +340,13 @@ export function ConferirEnvelopeModal({
 
           <div className="min-w-0 flex-1 space-y-1 text-xs">
             <IdentificacaoVolume volume={volume} className="text-base font-bold" />
-            <p className="text-[#5B6675]">Envelope do banco</p>
+            <p className="text-[#5B6675]">{ehMalote ? 'Malote com lacre' : 'Envelope do banco'}</p>
+            {ehMalote && volume.lacre && (
+              <p className="text-[#5B6675] flex items-center gap-1">
+                <Lock className="w-3.5 h-3.5 text-slate-400" />
+                Lacre físico: <strong className="font-mono text-[#173A5F]">{volume.lacre}</strong>
+              </p>
+            )}
             <div className="flex items-center gap-1 text-[#5B6675] pt-1">
               <Calendar className="w-3.5 h-3.5 text-slate-400" />
               <span>Data do movimento:</span>
