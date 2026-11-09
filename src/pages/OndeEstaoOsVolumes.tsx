@@ -10,6 +10,8 @@ import {
   User,
   ChevronRight,
   ShieldAlert,
+  CheckCircle2,
+  AlertCircle,
 } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
@@ -110,6 +112,8 @@ export default function OndeEstaoOsVolumes() {
     const comGestor = volumes.filter(
       (v) => v.situacao === 'com_gestor' || v.situacao === 'aberto_pelo_gestor',
     )
+    const conferidos = volumes.filter((v) => v.situacao === 'conferido')
+    const comDiferenca = volumes.filter((v) => v.situacao === 'conferido_com_diferenca')
     const divergencia = volumes.filter((v) => v.situacao === 'divergencia')
 
     const soma = (lista: Volume[]) =>
@@ -120,6 +124,8 @@ export default function OndeEstaoOsVolumes() {
       comMotorista: { qtd: comMotorista.length, total: soma(comMotorista) },
       noCofre: { qtd: noCofre.length, total: soma(noCofre) },
       comGestor: { qtd: comGestor.length, total: soma(comGestor) },
+      conferidos: { qtd: conferidos.length, total: soma(conferidos) },
+      comDiferenca: { qtd: comDiferenca.length, total: soma(comDiferenca) },
       divergencia: { qtd: divergencia.length, total: soma(divergencia) },
     }
   }, [volumes, conteudos, veConteudo])
@@ -184,6 +190,10 @@ export default function OndeEstaoOsVolumes() {
     setModalAberto(true)
   }
 
+  const alternarFiltroSituacao = (situacaoAlvo: string) => {
+    setFiltroSituacao((prev) => (prev === situacaoAlvo ? 'todos' : situacaoAlvo))
+  }
+
   return (
     <div className="space-y-6 animate-fade-in pb-12">
       {/* Cabeçalho */}
@@ -195,75 +205,159 @@ export default function OndeEstaoOsVolumes() {
       </div>
 
       {/* Cartões no topo por situação */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
         {/* Na loja */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm space-y-1">
-          <span className="text-xs font-semibold text-[#5B6675] block">Na loja</span>
+        <div
+          onClick={() => alternarFiltroSituacao('na_loja')}
+          className={[
+            'rounded-2xl border p-3.5 shadow-sm space-y-1 cursor-pointer transition-all hover:shadow-md select-none',
+            filtroSituacao === 'na_loja'
+              ? 'border-emerald-500 bg-emerald-50/60 ring-2 ring-emerald-500/20'
+              : 'border-slate-200 bg-white hover:border-slate-300',
+          ].join(' ')}
+          title="Filtrar por volumes Na loja (clique para ativar/desativar)"
+        >
+          <span className="text-xs font-semibold text-[#5B6675] block truncate">Na loja</span>
           <div className="text-2xl font-bold text-[#173A5F]">{contadores.naLoja.qtd}</div>
-          <p className="text-xs font-medium text-emerald-700">
+          <p className="text-xs font-medium text-emerald-700 truncate">
             {moedaSe(veConteudo, contadores.naLoja.total)}
           </p>
         </div>
 
         {/* Com o motorista */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm space-y-1">
-          <span className="text-xs font-semibold text-[#5B6675] block">Com o motorista</span>
+        <div
+          onClick={() => alternarFiltroSituacao('com_motorista')}
+          className={[
+            'rounded-2xl border p-3.5 shadow-sm space-y-1 cursor-pointer transition-all hover:shadow-md select-none',
+            filtroSituacao === 'com_motorista'
+              ? 'border-blue-500 bg-blue-50/60 ring-2 ring-blue-500/20'
+              : 'border-slate-200 bg-white hover:border-slate-300',
+          ].join(' ')}
+          title="Filtrar por volumes Com o motorista (clique para ativar/desativar)"
+        >
+          <span className="text-xs font-semibold text-[#5B6675] block truncate">
+            Com o motorista
+          </span>
           <div className="text-2xl font-bold text-[#173A5F]">{contadores.comMotorista.qtd}</div>
-          <p className="text-xs font-medium text-blue-700">
+          <p className="text-xs font-medium text-blue-700 truncate">
             {moedaSe(veConteudo, contadores.comMotorista.total)}
           </p>
         </div>
 
         {/* No cofre do galpão */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm space-y-1">
-          <span className="text-xs font-semibold text-[#5B6675] block">No cofre do galpão</span>
+        <div
+          onClick={() => alternarFiltroSituacao('no_cofre')}
+          className={[
+            'rounded-2xl border p-3.5 shadow-sm space-y-1 cursor-pointer transition-all hover:shadow-md select-none',
+            filtroSituacao === 'no_cofre'
+              ? 'border-indigo-500 bg-indigo-50/60 ring-2 ring-indigo-500/20'
+              : 'border-slate-200 bg-white hover:border-slate-300',
+          ].join(' ')}
+          title="Filtrar por volumes No cofre do galpão (clique para ativar/desativar)"
+        >
+          <span className="text-xs font-semibold text-[#5B6675] block truncate">No cofre</span>
           <div className="text-2xl font-bold text-[#173A5F]">{contadores.noCofre.qtd}</div>
-          <p className="text-xs font-medium text-indigo-700">
+          <p className="text-xs font-medium text-indigo-700 truncate">
             {moedaSe(veConteudo, contadores.noCofre.total)}
           </p>
         </div>
 
         {/* Com o gestor */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm space-y-1">
-          <span className="text-xs font-semibold text-[#5B6675] block">Com o gestor</span>
+        <div
+          onClick={() => alternarFiltroSituacao('com_gestor')}
+          className={[
+            'rounded-2xl border p-3.5 shadow-sm space-y-1 cursor-pointer transition-all hover:shadow-md select-none',
+            filtroSituacao === 'com_gestor'
+              ? 'border-purple-500 bg-purple-50/60 ring-2 ring-purple-500/20'
+              : 'border-slate-200 bg-white hover:border-slate-300',
+          ].join(' ')}
+          title="Filtrar por volumes Com o gestor (clique para ativar/desativar)"
+        >
+          <span className="text-xs font-semibold text-[#5B6675] block truncate">Com o gestor</span>
           <div className="text-2xl font-bold text-[#173A5F]">{contadores.comGestor.qtd}</div>
-          <p className="text-xs font-medium text-purple-700">
+          <p className="text-xs font-medium text-purple-700 truncate">
             {moedaSe(veConteudo, contadores.comGestor.total)}
+          </p>
+        </div>
+
+        {/* Conferidos */}
+        <div
+          onClick={() => alternarFiltroSituacao('conferido')}
+          className={[
+            'rounded-2xl border p-3.5 shadow-sm space-y-1 cursor-pointer transition-all hover:shadow-md select-none',
+            filtroSituacao === 'conferido'
+              ? 'border-emerald-600 bg-emerald-100/70 ring-2 ring-emerald-500/30'
+              : 'border-emerald-200 bg-emerald-50/50 hover:bg-emerald-50 hover:border-emerald-300',
+          ].join(' ')}
+          title="Filtrar por volumes Conferidos (clique para ativar/desativar)"
+        >
+          <span className="text-xs font-semibold text-emerald-800 flex items-center gap-1 block truncate">
+            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+            Conferidos
+          </span>
+          <div className="text-2xl font-bold text-emerald-900">{contadores.conferidos.qtd}</div>
+          <p className="text-xs font-semibold text-emerald-700 truncate">
+            {moedaSe(veConteudo, contadores.conferidos.total)}
+          </p>
+        </div>
+
+        {/* Com diferença (Destacado em vermelho) */}
+        <div
+          onClick={() => alternarFiltroSituacao('conferido_com_diferenca')}
+          className={[
+            'rounded-2xl border p-3.5 shadow-sm space-y-1 cursor-pointer transition-all hover:shadow-md select-none',
+            filtroSituacao === 'conferido_com_diferenca'
+              ? 'border-red-500 bg-red-100/80 ring-2 ring-red-500/30'
+              : 'border-red-200 bg-red-50/60 hover:bg-red-50 hover:border-red-300',
+          ].join(' ')}
+          title="Filtrar por volumes Com diferença (clique para ativar/desativar)"
+        >
+          <span className="text-xs font-semibold text-red-800 flex items-center gap-1 block truncate">
+            <AlertCircle className="w-3.5 h-3.5 text-red-600 shrink-0" />
+            Com diferença
+          </span>
+          <div className="text-2xl font-bold text-red-800">{contadores.comDiferenca.qtd}</div>
+          <p className="text-xs font-bold text-red-700 truncate">
+            {moedaSe(veConteudo, contadores.comDiferenca.total)}
           </p>
         </div>
 
         {/* Divergência */}
         <div
+          onClick={() => alternarFiltroSituacao('divergencia')}
           className={[
-            'rounded-2xl border p-3.5 shadow-sm space-y-1 col-span-2 sm:col-span-1',
-            contadores.divergencia.qtd > 0
-              ? 'border-red-300 bg-red-50 text-red-900'
-              : 'border-slate-200 bg-white',
+            'rounded-2xl border p-3.5 shadow-sm space-y-1 col-span-2 sm:col-span-1 cursor-pointer transition-all hover:shadow-md select-none',
+            filtroSituacao === 'divergencia'
+              ? 'border-amber-500 bg-amber-100/70 ring-2 ring-amber-500/30'
+              : contadores.divergencia.qtd > 0
+                ? 'border-amber-300 bg-amber-50 text-amber-900 hover:border-amber-400'
+                : 'border-slate-200 bg-white hover:border-slate-300',
           ].join(' ')}
+          title="Filtrar por volumes com Divergência (clique para ativar/desativar)"
         >
           <span
             className={[
-              'text-xs font-semibold block flex items-center gap-1',
-              contadores.divergencia.qtd > 0 ? 'text-red-800' : 'text-[#5B6675]',
+              'text-xs font-semibold flex items-center gap-1 block truncate',
+              contadores.divergencia.qtd > 0 ? 'text-amber-800' : 'text-[#5B6675]',
             ].join(' ')}
           >
             {contadores.divergencia.qtd > 0 && (
-              <AlertTriangle className="w-3.5 h-3.5 text-red-600" />
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
             )}
             Divergência
           </span>
           <div
             className={[
               'text-2xl font-bold',
-              contadores.divergencia.qtd > 0 ? 'text-red-700' : 'text-[#173A5F]',
+              contadores.divergencia.qtd > 0 ? 'text-amber-700' : 'text-[#173A5F]',
             ].join(' ')}
           >
             {contadores.divergencia.qtd}
           </div>
           <p
             className={[
-              'text-xs font-medium',
-              contadores.divergencia.qtd > 0 ? 'text-red-700' : 'text-slate-600',
+              'text-xs font-medium truncate',
+              contadores.divergencia.qtd > 0 ? 'text-amber-700' : 'text-slate-600',
             ].join(' ')}
           >
             {moedaSe(veConteudo, contadores.divergencia.total)}
