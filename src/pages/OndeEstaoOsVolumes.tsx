@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import {
   Select,
   SelectContent,
@@ -20,6 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { useAuth } from '@/context/AuthContext'
 import { IdentificacaoVolume } from '@/components/IdentificacaoVolume'
 import { VolumeDetalhesModal } from '@/components/VolumeDetalhesModal'
 import { ConferirEnvelopeModal } from '@/components/ConferirEnvelopeModal'
@@ -38,6 +40,7 @@ import type { Volume, UserRecord } from '@/types/database'
 import { usePodeVerConteudo, moedaSe } from '@/lib/privacidade'
 
 export default function OndeEstaoOsVolumes() {
+  const { user } = useAuth()
   const veConteudo = usePodeVerConteudo()
   const [volumes, setVolumes] = useState<Volume[]>([])
   const [usuarios, setUsuarios] = useState<UserRecord[]>([])
