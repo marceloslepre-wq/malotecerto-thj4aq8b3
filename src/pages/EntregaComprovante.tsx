@@ -13,6 +13,7 @@ import type { Volume } from '@/types/database'
 import { getErrorMessage } from '@/lib/pocketbase/errors'
 import { IdentificacaoVolume } from '@/components/IdentificacaoVolume'
 import { usePodeVerConteudo } from '@/lib/privacidade'
+import { buscarConteudosDosVolumes } from '@/services/volumeConteudo'
 
 /** Comprovante completo da entrega — leitura e impressão. */
 export default function EntregaComprovante() {
@@ -24,6 +25,8 @@ export default function EntregaComprovante() {
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
   const [nomesExtras, setNomesExtras] = useState<Record<string, string>>({})
+  // Valores reais por volume, lidos de volume_conteudo (Caixa/Gestor)
+  const [valores, setValores] = useState<Record<string, number>>({})
 
   useEffect(() => {
     if (!id) return
@@ -33,6 +36,19 @@ export default function EntregaComprovante() {
         if (!ativo) return
         setEntrega(e)
         setItens(lista)
+
+        // Valor real de volume_conteudo (falha silenciosa p/ motorista/financeiro)
+        const idsVols = lista
+          .map((i) => (typeof i.volume === 'string' ? i.volume : i.expand?.volume?.id || ''))
+          .filter(Boolean)
+        if (idsVols.length > 0) {
+          const mapa = await buscarConteudosDosVolumes(idsVols)
+          if (ativo) {
+            setValores(
+              Object.fromEntries(Object.entries(mapa).map(([vid, c]) => [vid, c.valor || 0])),
+            )
+          }
+        }
 
         // Se os nomes não vieram pelo expand (usuário não-gestor), busca via rota segura
         const idsBuscar: string[] = []
@@ -93,7 +109,13 @@ export default function EntregaComprovante() {
 
   const recebidos = itens.filter((i) => i.resultado === 'recebido')
   const recusados = itens.filter((i) => i.resultado === 'recusado')
-  const totalRecebido = recebidos.reduce((s, i) => s + (Number(i.expand?.volume?.valor) || 0), 0)
+  const valorDoVolume = (i: EntregaVolume): number => {
+    const vid = typeof i.volume === 'string' ? i.volume : i.expand?.volume?.id || ''
+    const doConteudo = valores[vid]
+    if (doConteudo !== undefined) return doConteudo
+    return veConteudo ? Number(i.expand?.volume?.valor) || 0 : 0
+  }
+  const totalRecebido = recebidos.reduce((s, i) => s + valorDoVolume(i), 0)
 
   return (
     <div className="space-y-5 animate-fade-in max-w-xl mx-auto">
@@ -184,7 +206,9 @@ export default function EntregaComprovante() {
                         <IdentificacaoVolume volume={v ?? { tipo: '' }} className="text-sm" />
                       </p>
                       <p className="text-xs text-[#5B6675] mt-0.5">
-                        {veConteudo && v?.valor != null ? formatarMoeda(Number(v.valor)) : ''}
+                        {veConteudo && valorDoVolume(item) > 0
+                          ? formatarMoeda(valorDoVolume(item))
+                          : ''}
                       </p>
                       <p
                         className={[
@@ -230,7 +254,7 @@ export default function EntregaComprovante() {
               </span>
             </p>
             <p className="text-lg font-bold text-emerald-700">
-              {veConteudo ? formatarMoeda(totalRecebido) : ''}
+              {veConteudo && totalRecebido > 0 ? formatarMoeda(totalRecebido) : ''}
             </p>
           </div>
         </div>

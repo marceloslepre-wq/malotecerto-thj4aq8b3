@@ -1,6 +1,7 @@
 import pb from '@/lib/pocketbase/client'
 import type { Fechamento, Volume } from '@/types/database'
 import { redimensionarFotoVolume } from '@/lib/imageUtils'
+import type { DocumentoVolume } from '@/services/volumeConteudo'
 
 export interface VolumeInput {
   tipo: 'envelope_banco' | 'malote_lacre'
@@ -8,7 +9,8 @@ export interface VolumeInput {
   malote?: string
   lacre?: string
   valor: number
-  documentos?: string
+  /** Documentos com quantidade por tipo — gravados em volume_conteudo pelo hook. */
+  documentos?: DocumentoVolume[]
   foto: File
   observacao?: string
 }
@@ -63,7 +65,9 @@ export async function salvarFechamento(dados: SalvarFechamentoInput): Promise<Fe
         form.append('lacre', (v.lacre || '').trim())
       }
       form.append('valor', String(v.valor))
-      if (v.documentos) form.append('documentos', v.documentos)
+      if (v.documentos && v.documentos.length > 0) {
+        form.append('documentos', JSON.stringify(v.documentos))
+      }
       form.append('foto', fotoArquivo)
       if (v.observacao) form.append('observacao', v.observacao)
       form.append('situacao', 'na_loja')

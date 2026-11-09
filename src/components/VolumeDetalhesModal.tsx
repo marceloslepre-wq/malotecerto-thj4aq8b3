@@ -15,6 +15,7 @@ import {
   Loader2,
 } from 'lucide-react'
 import { IdentificacaoVolume } from '@/components/IdentificacaoVolume'
+import QuadroMovimentoDaLoja from '@/components/QuadroMovimentoDaLoja'
 import { urlFotoVolume } from '@/pages/MeusVolumes'
 import {
   formatarData,
@@ -23,7 +24,12 @@ import {
   rotuloSituacaoVolume,
 } from '@/lib/formatters'
 import { buscarHistoricoDoVolume, RegistroHistorico, rotuloAcao } from '@/services/historico'
-import { usePodeVerConteudo } from '@/lib/privacidade'
+import { usePodeVerConteudo, moedaSe } from '@/lib/privacidade'
+import {
+  buscarConteudoDoVolume,
+  resumoDocumentos,
+  type VolumeConteudo,
+} from '@/services/volumeConteudo'
 import type { Volume } from '@/types/database'
 
 interface VolumeDetalhesModalProps {
@@ -44,15 +50,26 @@ export function VolumeDetalhesModal({
   const veConteudo = usePodeVerConteudo()
   const [historico, setHistorico] = useState<RegistroHistorico[]>([])
   const [carregandoHist, setCarregandoHist] = useState(false)
+  // Conteúdo do volume (valor/data/documentos reais) — só Caixa criadora/Gestor conseguem ler
+  const [conteudo, setConteudo] = useState<VolumeConteudo | null>(null)
 
   useEffect(() => {
     if (!volume || !aberto) {
       setHistorico([])
+      setConteudo(null)
       return
     }
 
     let ativo = true
     setCarregandoHist(true)
+
+    buscarConteudoDoVolume(volume.id)
+      .then((c) => {
+        if (ativo) setConteudo(c)
+      })
+      .catch(() => {
+        if (ativo) setConteudo(null)
+      })
 
     buscarHistoricoDoVolume({
       id: volume.id,
@@ -80,6 +97,11 @@ export function VolumeDetalhesModal({
   const divergencia = volume.situacao === 'divergencia'
   const ehMalote = volume.tipo === 'malote_lacre'
 
+  // Valor real do volume: de volume_conteudo quando disponível; cai para o
+  // campo do volume (novos volumes têm 0 nele) e 0 esconde a moeda com moedaSe
+  const valorReal = veConteudo ? (conteudo?.valor ?? volume.valor ?? 0) : 0
+  const resumoDocs = resumoDocumentos(conteudo?.documentos)
+
   // Montagem das etapas de rastreio
   // Etapa 1: Cadastro na loja
   // Etapas intermediárias: registros do histórico
@@ -90,6 +112,8 @@ export function VolumeDetalhesModal({
     nomeCriador,
     nomeResponsavel,
     veConteudo,
+    valorReal,
+    resumoDocs,
   )
 
   return (
@@ -131,7 +155,7 @@ export function VolumeDetalhesModal({
               {ehMalote ? 'Malote com lacre' : 'Envelope do banco'}
             </p>
             {veConteudo && (
-              <p className="text-lg font-bold text-[#173A5F]">{formatarMoeda(volume.valor || 0)}</p>
+              <p className="text-lg font-bold text-[#173A5F]">{moedaSe(veConteudo, valorReal)}</p>
             )}
             {ehMalote && volume.lacre && (
               <p className="text-xs text-[#5B6675] flex items-center gap-1">
@@ -139,14 +163,11 @@ export function VolumeDetalhesModal({
                 Lacre: <span className="font-mono font-semibold">{volume.lacre}</span>
               </p>
             )}
-            {veConteudo && volume.documentos && (
-              <p className="text-xs text-[#5B6675] flex items-center gap-1">
-                <FileText className="w-3.5 h-3.5 text-slate-400" />
-                {volume.documentos}
-              </p>
-            )}
           </div>
         </div>
+
+        {/* Movimento da loja: valor, documentos e observação — só Caixa criadora/Gestor */}
+        {veConteudo && <QuadroMovimentoDaLoja volume={volume} conteudoPronto={conteudo} />}
 
         {/* Informações de custódia atual */}
         <div className="grid grid-cols-2 gap-2 text-xs">
@@ -329,18 +350,24 @@ function construirLinhaDoTempo(
   nomeCriador?: string,
   nomeResponsavel?: string,
   veConteudo?: boolean,
+  valorReal?: number,
+  resumoDocs?: string,
 ): EtapaRastreio[] {
   const etapas: EtapaRastreio[] = []
 
   // 1. Etapa de cadastro (sempre existe)
   const lojaNome = volume.expand?.fechamento?.expand?.loja?.nome || 'Loja'
   const criador = nomeCriador || volume.expand?.criado_por?.name || 'Caixa'
+  const detalhesCadastro = [
+    `Volume ${volume.tipo === 'envelope_banco' ? 'Envelope' : 'Malote'}`,
+    veConteudo && (valorReal || 0) > 0 ? `no valor de ${formatarMoeda(valorReal || 0)}` : '',
+    veConteudo && resumoDocs ? `com ${resumoDocs}` : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
   etapas.push({
     titulo: `Cadastrado na loja ${lojaNome} por ${criador}`,
-    detalhes:
-      veConteudo === false
-        ? `Volume ${volume.tipo === 'envelope_banco' ? 'Envelope' : 'Malote'}`
-        : `Volume ${volume.tipo === 'envelope_banco' ? 'Envelope' : 'Malote'} no valor de ${formatarMoeda(volume.valor || 0)}`,
+    detalhes: detalhesCadastro,
     dataHora: formatarDataHora(volume.created),
     status: volume.situacao === 'na_loja' ? 'atual' : 'concluida',
   })

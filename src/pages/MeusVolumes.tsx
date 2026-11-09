@@ -23,6 +23,7 @@ import {
 } from '@/lib/formatters'
 import { listarMeusVolumes, cancelarVolume } from '@/services/volumes'
 import { buscarNomesUsuarios } from '@/services/nomesUsuarios'
+import { buscarConteudosDosVolumes, type VolumeConteudo } from '@/services/volumeConteudo'
 import { getErrorMessage } from '@/lib/pocketbase/errors'
 import { IdentificacaoVolume } from '@/components/IdentificacaoVolume'
 import { usePodeVerConteudo, moedaSe } from '@/lib/privacidade'
@@ -57,6 +58,7 @@ export default function MeusVolumes() {
   const [erroMotivo, setErroMotivo] = useState('')
   const [cancelando, setCancelando] = useState(false)
   const [nomesUsuarios, setNomesUsuarios] = useState<Record<string, string>>({})
+  const [conteudos, setConteudos] = useState<Record<string, VolumeConteudo>>({})
 
   const carregar = useCallback(async () => {
     if (!user?.id) return
@@ -73,6 +75,14 @@ export default function MeusVolumes() {
         setNomesUsuarios((prev) => ({ ...prev, ...mapa }))
       }
       setVolumes(lista)
+
+      // Valor real vem de volume_conteudo (Caixa/Gestor; para os demais a leitura falha e devolve vazio)
+      if (veConteudo && lista.length > 0) {
+        const mapaConteudo = await buscarConteudosDosVolumes(lista.map((v) => v.id))
+        setConteudos(mapaConteudo)
+      } else {
+        setConteudos({})
+      }
     } catch (err) {
       toast({
         title: 'Erro ao carregar volumes',
@@ -82,14 +92,16 @@ export default function MeusVolumes() {
     } finally {
       setCarregando(false)
     }
-  }, [user?.id, toast])
+  }, [user?.id, toast, veConteudo])
 
   useEffect(() => {
     carregar()
   }, [carregar])
 
   const ativos = useMemo(() => volumes.filter((v) => v.situacao !== 'cancelado'), [volumes])
-  const totalAtivos = ativos.reduce((s, v) => s + (v.valor || 0), 0)
+  const valorDoVolume = (v: Volume): number =>
+    veConteudo ? (conteudos[v.id]?.valor ?? v.valor ?? 0) : 0
+  const totalAtivos = ativos.reduce((s, v) => s + valorDoVolume(v), 0)
 
   const abrirCancelar = (volume: Volume) => {
     setVolumeParaCancelar(volume)
@@ -184,7 +196,7 @@ export default function MeusVolumes() {
                       {formatarData(v.expand?.fechamento?.data_movimento || v.created)}
                     </p>
                     <p className="text-base font-bold text-[#173A5F] mt-1">
-                      {moedaSe(veConteudo, v.valor)}
+                      {moedaSe(veConteudo, valorDoVolume(v))}
                     </p>
                     <p className="text-[11px] text-[#5B6675] mt-0.5">
                       Cadastrado por{' '}
@@ -246,7 +258,9 @@ export default function MeusVolumes() {
               {volumeParaCancelar && (
                 <>
                   <IdentificacaoVolume texto volume={volumeParaCancelar} />
-                  {veConteudo ? ` — ${formatarMoeda(volumeParaCancelar.valor || 0)}.` : '.'} O
+                  {veConteudo
+                    ? ` — ${formatarMoeda(valorDoVolume(volumeParaCancelar))}.`
+                    : '.'} O
                   volume permanece no histórico e o malote (se houver) volta a ficar Disponível.
                 </>
               )}

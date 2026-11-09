@@ -17,6 +17,32 @@
 
 // Criação do conteúdo do volume no backend a partir do cadastro feito pela tela
 onRecordAfterCreateSuccess((e) => {
+  // Helpers DENTRO do callback (regra do JSVM — sem escopo top-level compartilhado)
+  const ehJsonArray = function (texto) {
+    if (!texto) return false
+    const t = texto.trim()
+    return t.charAt(0) === '[' && t.charAt(t.length - 1) === ']'
+  }
+
+  const parseDocumentos = function (texto) {
+    if (!ehJsonArray(texto)) return null
+    try {
+      const arr = JSON.parse(texto)
+      if (!Array.isArray(arr)) return null
+      const limpo = []
+      for (const d of arr) {
+        if (!d || typeof d !== 'object') continue
+        const qtd = d.quantidade ? parseInt(d.quantidade, 10) || 0 : 0
+        const desc = d.descricao ? String(d.descricao).trim() : ''
+        if (qtd === 0 && !desc) continue
+        limpo.push({ tipo: d.tipo ? String(d.tipo) : 'outros', quantidade: qtd, descricao: desc })
+      }
+      return limpo.length > 0 ? limpo : null
+    } catch (err) {
+      return null
+    }
+  }
+
   const vol = e.record
 
   // Evita duplicar conteúdo (ex.: reprocessamento)
@@ -35,7 +61,12 @@ onRecordAfterCreateSuccess((e) => {
     rec.set('valor', vol.getFloat('valor'))
 
     const documentosTexto = vol.getString('documentos')
-    if (documentosTexto && documentosTexto.trim() !== '') {
+    if (ehJsonArray(documentosTexto)) {
+      // Formato novo: [{ tipo, quantidade, descricao? }]
+      const docs = parseDocumentos(documentosTexto)
+      if (docs) rec.set('documentos', docs)
+    } else if (documentosTexto && documentosTexto.trim() !== '') {
+      // Compatibilidade: texto livre antigo vira um documento de quantidade 1
       rec.set('documentos', [{ descricao: documentosTexto, quantidade: 1 }])
     }
     const observacao = vol.getString('observacao')

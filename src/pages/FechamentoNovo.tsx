@@ -19,6 +19,7 @@ import { listarMalotes } from '@/services/malotes'
 import { buscarNomesUsuarios } from '@/services/nomesUsuarios'
 import { getErrorMessage } from '@/lib/pocketbase/errors'
 import { IdentificacaoVolume } from '@/components/IdentificacaoVolume'
+import { TIPOS_DOCUMENTO, type DocumentoVolume } from '@/services/volumeConteudo'
 import type { Malote, Loja, UserRecord, Volume } from '@/types/database'
 import { AlertCircle } from 'lucide-react'
 
@@ -38,7 +39,12 @@ const volumeSchema = z
         const num = parseFloat(v.replace(/\./g, '').replace(',', '.'))
         return !isNaN(num) && num > 0
       }, 'O valor deve ser maior que R$ 0,00.'),
-    documentos: z.string().optional(),
+    doc_comprovantes_cartao: z.string().optional(),
+    doc_notas_fiscais: z.string().optional(),
+    doc_sangrias: z.string().optional(),
+    doc_boletos: z.string().optional(),
+    doc_outros_qtd: z.string().optional(),
+    doc_outros_desc: z.string().optional(),
     foto: z.instanceof(File, { message: 'A foto do volume fechado é obrigatória.' }),
     observacao: z.string().optional(),
   })
@@ -68,6 +74,30 @@ const volumeSchema = z
 
 type VolumeForm = z.infer<typeof volumeSchema>
 
+/** Documentos estruturados do formulário (quantidade por tipo). */
+function documentosDoForm(dados: VolumeForm): DocumentoVolume[] {
+  const lista: DocumentoVolume[] = []
+  const qtds: Array<{ tipo: string; bruto?: string }> = [
+    { tipo: 'comprovantes_cartao', bruto: dados.doc_comprovantes_cartao },
+    { tipo: 'notas_fiscais', bruto: dados.doc_notas_fiscais },
+    { tipo: 'sangrias', bruto: dados.doc_sangrias },
+    { tipo: 'boletos', bruto: dados.doc_boletos },
+  ]
+  for (const { tipo, bruto } of qtds) {
+    const qtd = parseInt(bruto || '', 10)
+    if (!isNaN(qtd) && qtd > 0) lista.push({ tipo, quantidade: qtd })
+  }
+  const qtdOutros = parseInt(dados.doc_outros_qtd || '', 10)
+  const descOutros = (dados.doc_outros_desc || '').trim()
+  if (!isNaN(qtdOutros) && qtdOutros > 0) {
+    lista.push({ tipo: 'outros', quantidade: qtdOutros, descricao: descOutros || undefined })
+  } else if (descOutros) {
+    // "Outros" com descrição mas sem quantidade
+    lista.push({ tipo: 'outros', quantidade: 1, descricao: descOutros })
+  }
+  return lista
+}
+
 interface LinhaVolume {
   id: string
   tipo: 'envelope_banco' | 'malote_lacre'
@@ -76,7 +106,7 @@ interface LinhaVolume {
   maloteCodigo?: string
   lacre?: string
   valor: number
-  documentos?: string
+  documentos: DocumentoVolume[]
   foto: File
   observacao?: string
 }
@@ -120,7 +150,12 @@ const valoresIniciais: VolumeForm = {
   lacre: '',
   lacre_confirma: '',
   valor: '',
-  documentos: '',
+  doc_comprovantes_cartao: '',
+  doc_notas_fiscais: '',
+  doc_sangrias: '',
+  doc_boletos: '',
+  doc_outros_qtd: '',
+  doc_outros_desc: '',
   foto: undefined as unknown as File,
   observacao: '',
 }
@@ -291,7 +326,7 @@ export default function FechamentoNovo() {
       maloteCodigo: malotes.find((m) => m.id === dados.malote)?.codigo,
       lacre: dados.tipo === 'malote_lacre' ? dados.lacre?.trim() : undefined,
       valor: num,
-      documentos: dados.documentos?.trim() || undefined,
+      documentos: documentosDoForm(dados),
       foto: dados.foto,
       observacao: dados.observacao?.trim() || undefined,
     }
@@ -382,7 +417,7 @@ export default function FechamentoNovo() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label htmlFor="data_movimento" className="text-sm font-semibold text-[#1C2430]">
-                Data do movimento
+                Data do movimento *
               </Label>
               <Input
                 id="data_movimento"
@@ -407,6 +442,12 @@ export default function FechamentoNovo() {
             </div>
           </div>
 
+          {!dataMovimento && (
+            <p className="text-xs text-red-600">
+              Informe a data do movimento para salvar o fechamento.
+            </p>
+          )}
+
           <div className="flex items-center justify-between rounded-xl bg-[#173A5F] text-white px-4 py-3">
             <div className="flex items-center gap-2 text-sm font-semibold">
               <Package className="w-4 h-4" />
@@ -428,7 +469,12 @@ export default function FechamentoNovo() {
                       <p className="text-sm font-semibold text-[#1C2430] truncate">
                         <IdentificacaoVolume texto volume={v} />
                       </p>
-                      <p className="text-xs text-[#5B6675]">{formatarMoeda(v.valor)}</p>
+                      <p className="text-xs text-[#5B6675]">
+                        {formatarMoeda(v.valor)}
+                        {v.documentos.length > 0
+                          ? ` · ${v.documentos.length} tipo(s) de documento`
+                          : ''}
+                      </p>
                     </div>
                   </div>
                   <Button
@@ -462,7 +508,7 @@ export default function FechamentoNovo() {
           <Button
             type="button"
             onClick={salvarFechamentoHandler}
-            disabled={salvando || volumes.length === 0}
+            disabled={salvando || volumes.length === 0 || !dataMovimento}
             className="w-full h-14 rounded-xl bg-[#E4572E] hover:bg-[#C74822] text-white font-semibold shadow-md press-pop disabled:opacity-50"
           >
             {salvando ? (
@@ -631,7 +677,7 @@ export default function FechamentoNovo() {
             {/* Campos comuns */}
             <div className="space-y-1.5">
               <Label htmlFor="valor" className="text-sm font-semibold text-[#1C2430]">
-                Valor (R$) *
+                Valor em dinheiro (R$) *
               </Label>
               <Input
                 id="valor"
@@ -645,16 +691,68 @@ export default function FechamentoNovo() {
               )}
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="documentos" className="text-sm font-semibold text-[#1C2430]">
-                Documentos (opcional)
+            {/* Documentos: quantidade por tipo */}
+            <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+              <Label className="text-sm font-semibold text-[#1C2430]">
+                Documentos (opcional — informe a quantidade)
               </Label>
-              <Input
-                id="documentos"
-                placeholder="Ex.: cheques, notas, depósitos"
-                className="h-12 rounded-xl"
-                {...form.register('documentos')}
-              />
+              <div className="grid grid-cols-2 gap-2">
+                {TIPOS_DOCUMENTO.filter((t) => t.valor !== 'outros').map((t) => {
+                  const campo = `doc_${t.valor}` as
+                    | 'doc_comprovantes_cartao'
+                    | 'doc_notas_fiscais'
+                    | 'doc_sangrias'
+                    | 'doc_boletos'
+                  return (
+                    <div key={t.valor} className="space-y-1">
+                      <Label
+                        htmlFor={campo}
+                        className="text-[11px] font-medium text-[#5B6675] block"
+                      >
+                        {t.rotulo}
+                      </Label>
+                      <Input
+                        id={campo}
+                        inputMode="numeric"
+                        placeholder="Qtd."
+                        className="h-10 rounded-xl"
+                        {...form.register(campo)}
+                      />
+                    </div>
+                  )
+                })}
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <Label
+                    htmlFor="doc_outros_qtd"
+                    className="text-[11px] font-medium text-[#5B6675] block"
+                  >
+                    Outros — quantidade
+                  </Label>
+                  <Input
+                    id="doc_outros_qtd"
+                    inputMode="numeric"
+                    placeholder="Qtd."
+                    className="h-10 rounded-xl"
+                    {...form.register('doc_outros_qtd')}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label
+                    htmlFor="doc_outros_desc"
+                    className="text-[11px] font-medium text-[#5B6675] block"
+                  >
+                    Outros — descrição
+                  </Label>
+                  <Input
+                    id="doc_outros_desc"
+                    placeholder="Ex.: cheques, moedas"
+                    className="h-10 rounded-xl"
+                    {...form.register('doc_outros_desc')}
+                  />
+                </div>
+              </div>
             </div>
 
             <div className="space-y-1.5">

@@ -26,6 +26,7 @@ import { urlFotoVolume } from '@/pages/MeusVolumes'
 import { listarTodosOsVolumes } from '@/services/volumes'
 import { buscarNomesUsuarios } from '@/services/nomesUsuarios'
 import { listarUsuarios } from '@/services/usuarios'
+import { buscarConteudosDosVolumes } from '@/services/volumeConteudo'
 import {
   formatarData,
   formatarDataHora,
@@ -52,6 +53,8 @@ export default function OndeEstaoOsVolumes() {
   // Modal de detalhe
   const [volumeSelecionado, setVolumeSelecionado] = useState<Volume | null>(null)
   const [modalAberto, setModalAberto] = useState(false)
+  // Valor real por volume, lido de volume_conteudo (só Carrega/Gestor consegue ler)
+  const [conteudos, setConteudos] = useState<Record<string, number>>({})
 
   const carregarDados = useCallback(async () => {
     setCarregando(true)
@@ -70,12 +73,20 @@ export default function OndeEstaoOsVolumes() {
 
       setVolumes(listaVols)
       setUsuarios(listaUsers)
+
+      // Valor real vem de volume_conteudo; para motorista/financeiro a leitura falha e devolve vazio
+      if (veConteudo && listaVols.length > 0) {
+        const mapa = await buscarConteudosDosVolumes(listaVols.map((v) => v.id))
+        setConteudos(Object.fromEntries(Object.entries(mapa).map(([id, c]) => [id, c.valor || 0])))
+      } else {
+        setConteudos({})
+      }
     } catch (err) {
       console.error('Erro ao carregar volumes:', err)
     } finally {
       setCarregando(false)
     }
-  }, [])
+  }, [veConteudo])
 
   useEffect(() => {
     carregarDados()
@@ -93,7 +104,8 @@ export default function OndeEstaoOsVolumes() {
     )
     const divergencia = volumes.filter((v) => v.situacao === 'divergencia')
 
-    const soma = (lista: Volume[]) => lista.reduce((acc, curr) => acc + (curr.valor || 0), 0)
+    const soma = (lista: Volume[]) =>
+      lista.reduce((acc, curr) => acc + valorRealDoVolume(curr, conteudos, veConteudo), 0)
 
     return {
       naLoja: { qtd: naLoja.length, total: soma(naLoja) },
@@ -102,7 +114,7 @@ export default function OndeEstaoOsVolumes() {
       comGestor: { qtd: comGestor.length, total: soma(comGestor) },
       divergencia: { qtd: divergencia.length, total: soma(divergencia) },
     }
-  }, [volumes])
+  }, [volumes, conteudos, veConteudo])
 
   // Volumes divergentes destacados
   const volumesDivergentes = useMemo(() => {
@@ -278,7 +290,7 @@ export default function OndeEstaoOsVolumes() {
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-bold text-[#173A5F]">
-                    {moedaSe(veConteudo, vol.valor)}
+                    {moedaSe(veConteudo, valorRealDoVolume(vol, conteudos, veConteudo))}
                   </span>
                   <ChevronRight className="w-4 h-4 text-slate-400" />
                 </div>
@@ -408,7 +420,10 @@ export default function OndeEstaoOsVolumes() {
           <span className="font-semibold text-[#173A5F]">
             {veConteudo
               ? `Total: ${formatarMoeda(
-                  volumesFiltrados.reduce((acc, curr) => acc + (curr.valor || 0), 0),
+                  volumesFiltrados.reduce(
+                    (acc, curr) => acc + valorRealDoVolume(curr, conteudos, veConteudo),
+                    0,
+                  ),
                 )}`
               : ''}
           </span>
@@ -483,7 +498,7 @@ export default function OndeEstaoOsVolumes() {
 
                       <div className="flex items-baseline justify-between mt-1.5">
                         <span className="text-base font-bold text-[#173A5F]">
-                          {moedaSe(veConteudo, v.valor)}
+                          {moedaSe(veConteudo, valorRealDoVolume(v, conteudos, veConteudo))}
                         </span>
                         <div className="flex items-center gap-1 text-xs text-[#5B6675]">
                           <User className="w-3.5 h-3.5 text-slate-400" />
@@ -536,6 +551,19 @@ export default function OndeEstaoOsVolumes() {
       />
     </div>
   )
+}
+
+// Valor real do volume: de volume_conteudo quando disponível (Caixa/Gestor),
+// caindo para o campo do próprio volume. Sem permissão, 0 (moedaSe esconde).
+function valorRealDoVolume(
+  v: Volume,
+  conteudos: Record<string, number>,
+  veConteudo: boolean,
+): number {
+  if (!veConteudo) return 0
+  const doConteudo = conteudos[v.id]
+  if (doConteudo !== undefined) return doConteudo
+  return v.valor || 0
 }
 
 function cnBadge(situacao?: string): string {
