@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-09T12:31:18.674Z",
+  "generatedAt": "2026-11-09T13:05:40.520Z",
   "collections": [
     {
       "name": "users",
@@ -720,6 +720,65 @@
         "CREATE INDEX idx_historico_acao ON historico (acao)",
         "CREATE INDEX idx_historico_usuario ON historico (usuario)"
       ]
+    },
+    {
+      "name": "volume_conteudo",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.role = \"gestor\" || volume.criado_por = @request.auth.id",
+        "view": "@request.auth.role = \"gestor\" || volume.criado_por = @request.auth.id",
+        "create": null,
+        "update": null,
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "volume",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "volumes"
+        },
+        {
+          "name": "data_movimento",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "valor",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "documentos",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "observacao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_volume_conteudo_volume ON volume_conteudo (volume)"]
     }
   ]
 }
