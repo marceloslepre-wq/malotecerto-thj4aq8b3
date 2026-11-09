@@ -56,12 +56,13 @@ export type SituacaoVolume =
   | 'cancelado'
   | 'com_motorista'
   | 'no_cofre'
-  | 'com_financeiro'
   | 'com_gestor'
   | 'em_entrega'
   | 'divergencia'
+  | 'com_financeiro'
   | 'aberto_pelo_gestor'
-
+  | 'conferido'
+  | 'conferido_com_diferenca'
 export interface Volume {
   id: string
   collectionId?: string
@@ -105,3 +106,5 @@ export type SituacaoVolumeEntrega =
   | 'com_gestor'
   | 'divergencia'
   | 'aberto_pelo_gestor'
+  | 'conferido'
+  | 'conferido_com_diferenca'

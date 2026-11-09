@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-09T18:04:24.394Z",
+  "generatedAt": "2026-11-09T18:25:11.791Z",
   "collections": [
     {
       "name": "users",
@@ -313,7 +313,9 @@
             "em_entrega",
             "divergencia",
             "com_financeiro",
-            "aberto_pelo_gestor"
+            "aberto_pelo_gestor",
+            "conferido",
+            "conferido_com_diferenca"
           ]
         },
         {
@@ -779,6 +781,74 @@
         }
       ],
       "indexes": ["CREATE INDEX idx_volume_conteudo_volume ON volume_conteudo (volume)"]
+    },
+    {
+      "name": "volume_conferencias",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\" && (@request.auth.role = \"gestor\" || volume.criado_por = @request.auth.id)",
+        "view": "@request.auth.id != \"\" && (@request.auth.role = \"gestor\" || volume.criado_por = @request.auth.id)",
+        "create": null,
+        "update": null,
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "volume",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "volumes"
+        },
+        {
+          "name": "gestor",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "valor_declarado",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "valor_contado",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "diferenca",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "documentos_conferidos",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "observacao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "resultado",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["conferido", "conferido_com_diferenca"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_vol_conf_volume ON volume_conferencias (volume)",
+        "CREATE INDEX idx_vol_conf_gestor ON volume_conferencias (gestor)"
+      ]
     }
   ]
 }

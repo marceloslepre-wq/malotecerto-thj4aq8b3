@@ -49,9 +49,9 @@ export function useContadoresOperacionais(user: UserRecord | null): ContadoresOp
           filter: `recebeu_por = "${user.id}" && situacao = "aguardando"`,
         }),
         // Volumes com o usuário logado prontos para entregar.
-        // Estados finais (com_gestor, aberto_pelo_gestor) e não entregáveis são excluídos.
+        // Estados finais (com_gestor, aberto_pelo_gestor, conferido, conferido_com_diferenca) e não entregáveis são excluídos.
         pb.collection('volumes').getList(1, 1, {
-          filter: `responsavel_atual = "${user.id}" && situacao != "em_entrega" && situacao != "cancelado" && situacao != "divergencia" && situacao != "com_gestor" && situacao != "aberto_pelo_gestor"`,
+          filter: `responsavel_atual = "${user.id}" && situacao != "em_entrega" && situacao != "cancelado" && situacao != "divergencia" && situacao != "com_gestor" && situacao != "aberto_pelo_gestor" && situacao != "conferido" && situacao != "conferido_com_diferenca"`,
         }),
       ])
 

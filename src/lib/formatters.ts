@@ -159,6 +159,18 @@ export const SITUACOES_VOLUME: Record<
     text: 'text-slate-600',
     border: 'border-slate-200',
   },
+  conferido: {
+    label: 'Conferido',
+    bg: 'bg-emerald-50',
+    text: 'text-emerald-700',
+    border: 'border-emerald-200',
+  },
+  conferido_com_diferenca: {
+    label: 'Conferido com diferença',
+    bg: 'bg-amber-50',
+    text: 'text-amber-700',
+    border: 'border-amber-200',
+  },
 }
 
 export function rotuloSituacaoVolume(situacao?: string | null): string {

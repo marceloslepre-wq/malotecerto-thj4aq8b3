@@ -25,11 +25,17 @@ import {
 } from '@/lib/formatters'
 import { buscarHistoricoDoVolume, RegistroHistorico, rotuloAcao } from '@/services/historico'
 import { usePodeVerConteudo, moedaSe } from '@/lib/privacidade'
+import { useAuth } from '@/context/AuthContext'
+import { Button } from '@/components/ui/button'
 import {
   buscarConteudoDoVolume,
   resumoDocumentos,
   type VolumeConteudo,
 } from '@/services/volumeConteudo'
+import {
+  buscarConferenciaDoVolume,
+  type VolumeConferenciaRegistro,
+} from '@/services/conferenciaVolume'
 import type { Volume } from '@/types/database'
 
 interface VolumeDetalhesModalProps {
@@ -38,6 +44,8 @@ interface VolumeDetalhesModalProps {
   nomeCriador?: string
   aberto: boolean
   onOpenChange: (aberto: boolean) => void
+  onVolumeAtualizado?: (volume: Volume) => void
+  onAbrirConferencia?: (volume: Volume) => void
 }
 
 export function VolumeDetalhesModal({
@@ -46,12 +54,15 @@ export function VolumeDetalhesModal({
   nomeCriador,
   aberto,
   onOpenChange,
+  onAbrirConferencia,
 }: VolumeDetalhesModalProps) {
+  const { user } = useAuth()
   const veConteudo = usePodeVerConteudo()
   const [historico, setHistorico] = useState<RegistroHistorico[]>([])
   const [carregandoHist, setCarregandoHist] = useState(false)
   // Conteúdo do volume (valor/data/documentos reais) — só Caixa criadora/Gestor conseguem ler
   const [conteudo, setConteudo] = useState<VolumeConteudo | null>(null)
+  const [conferencia, setConferencia] = useState<VolumeConferenciaRegistro | null>(null)
 
   useEffect(() => {
     if (!volume || !aberto) {
@@ -70,6 +81,18 @@ export function VolumeDetalhesModal({
       .catch(() => {
         if (ativo) setConteudo(null)
       })
+
+    if (volume.situacao === 'conferido' || volume.situacao === 'conferido_com_diferenca') {
+      buscarConferenciaDoVolume(volume.id)
+        .then((conf) => {
+          if (ativo) setConferencia(conf)
+        })
+        .catch(() => {
+          if (ativo) setConferencia(null)
+        })
+    } else {
+      setConferencia(null)
+    }
 
     buscarHistoricoDoVolume({
       id: volume.id,
@@ -133,6 +156,26 @@ export function VolumeDetalhesModal({
           </p>
         </DialogHeader>
 
+        {/* Botão de Conferência do Envelope pelo Gestor quando o volume estiver com_gestor */}
+        {user?.role === 'gestor' &&
+          volume.tipo === 'envelope_banco' &&
+          volume.situacao === 'com_gestor' &&
+          onAbrirConferencia && (
+            <div className="p-3 rounded-xl bg-purple-50 border border-purple-200 flex items-center justify-between gap-3">
+              <div className="text-xs text-purple-950">
+                <strong className="block font-bold">Envelope pronto para conferência</strong>
+                Confira o dinheiro contado, valide os documentos e assine com seu PIN.
+              </div>
+              <Button
+                type="button"
+                onClick={() => onAbrirConferencia(volume)}
+                className="bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs rounded-xl h-9 px-4 shrink-0 shadow-sm"
+              >
+                Conferir envelope
+              </Button>
+            </div>
+          )}
+
         {/* Foto e dados principais */}
         <div className="mt-3 flex gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
           <div className="w-24 h-24 rounded-lg overflow-hidden bg-white shrink-0 border border-slate-200">
@@ -168,6 +211,56 @@ export function VolumeDetalhesModal({
 
         {/* Movimento da loja: valor, documentos e observação — só Caixa criadora/Gestor */}
         {veConteudo && <QuadroMovimentoDaLoja volume={volume} conteudoPronto={conteudo} />}
+
+        {/* Quadro de Auditoria da Conferência do Gestor (quando já conferido) */}
+        {conferencia && (
+          <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-2 text-xs">
+            <div className="flex items-center justify-between pb-1.5 border-b border-slate-200">
+              <span className="font-bold text-[#173A5F] flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                Conferência do Gestor
+              </span>
+              <Badge
+                className={
+                  conferencia.resultado === 'conferido'
+                    ? 'bg-emerald-100 text-emerald-700'
+                    : 'bg-amber-100 text-amber-700'
+                }
+              >
+                {conferencia.resultado === 'conferido' ? 'Conferido' : 'Conferido com diferença'}
+              </Badge>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <span className="text-[#5B6675] block text-[11px]">Valor contado:</span>
+                <strong className="text-[#173A5F]">
+                  {formatarMoeda(conferencia.valor_contado)}
+                </strong>
+              </div>
+              <div>
+                <span className="text-[#5B6675] block text-[11px]">Diferença apurada:</span>
+                <strong
+                  className={
+                    conferencia.diferenca === 0
+                      ? 'text-emerald-700'
+                      : conferencia.diferenca > 0
+                        ? 'text-blue-700'
+                        : 'text-red-600'
+                  }
+                >
+                  {conferencia.diferenca === 0
+                    ? 'R$ 0,00 (Exato)'
+                    : `${conferencia.diferenca > 0 ? '+' : ''}${formatarMoeda(conferencia.diferenca)}`}
+                </strong>
+              </div>
+            </div>
+            {conferencia.observacao && (
+              <div className="pt-1 text-[11px] text-[#5B6675] bg-white p-2 rounded-lg border border-slate-200">
+                <strong>Observação do Gestor:</strong> {conferencia.observacao}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Informações de custódia atual */}
         <div className="grid grid-cols-2 gap-2 text-xs">
@@ -413,6 +506,20 @@ function construirLinhaDoTempo(
         dataHora: dataHoraStr,
         status: 'concluida',
       })
+    } else if (acao === 'conferido') {
+      etapas.push({
+        titulo: `Envelope conferido pelo Gestor (${nomeUser})`,
+        detalhes: h.detalhes || 'Valores e documentos conferidos com sucesso',
+        dataHora: dataHoraStr,
+        status: 'concluida',
+      })
+    } else if (acao === 'conferido_com_diferenca') {
+      etapas.push({
+        titulo: `Envelope conferido com diferença pelo Gestor (${nomeUser})`,
+        detalhes: h.detalhes || 'Conferência final com registro de divergência',
+        dataHora: dataHoraStr,
+        status: 'concluida',
+      })
     } else if (acao === 'envio_entrega') {
       etapas.push({
         titulo: `Enviado na entrega nº ${h.entrega_numero} por ${nomeUser}`,
@@ -475,6 +582,18 @@ function construirLinhaDoTempo(
         detalhes: 'Conferência final concluída',
         status: 'atual',
       })
+    } else if (situacao === 'conferido') {
+      etapas.push({
+        titulo: `Envelope conferido pelo gestor ${nomeResponsavel || 'Marcelo'}`,
+        detalhes: 'Conferência final concluída com 100% de conformidade',
+        status: 'atual',
+      })
+    } else if (situacao === 'conferido_com_diferenca') {
+      etapas.push({
+        titulo: `Envelope conferido com diferença pelo gestor ${nomeResponsavel || 'Marcelo'}`,
+        detalhes: 'Conferência final concluída com registro de divergência',
+        status: 'atual',
+      })
     } else if (situacao !== 'cancelado' && situacao !== 'divergencia') {
       etapas.push({
         titulo: 'Entrega final ao Gestor',
@@ -502,6 +621,12 @@ function construirLinhaDoTempo(
 function cnBadge(situacao?: string): string {
   if (situacao === 'divergencia' || situacao === 'cancelado') {
     return 'bg-red-100 text-red-700 hover:bg-red-100'
+  }
+  if (situacao === 'conferido_com_diferenca') {
+    return 'bg-amber-100 text-amber-700 hover:bg-amber-100'
+  }
+  if (situacao === 'conferido') {
+    return 'bg-emerald-100 text-emerald-700 hover:bg-emerald-100'
   }
   if (situacao === 'com_gestor' || situacao === 'aberto_pelo_gestor') {
     return 'bg-purple-100 text-purple-700 hover:bg-purple-100'

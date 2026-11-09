@@ -130,7 +130,9 @@ export default function EntregarVolumes() {
           v.situacao !== 'cancelado' &&
           v.situacao !== 'divergencia' &&
           v.situacao !== 'com_gestor' &&
-          v.situacao !== 'aberto_pelo_gestor',
+          v.situacao !== 'aberto_pelo_gestor' &&
+          v.situacao !== 'conferido' &&
+          v.situacao !== 'conferido_com_diferenca',
       ),
     [volumes],
   )

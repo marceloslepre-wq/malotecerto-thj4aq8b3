@@ -31,6 +31,8 @@ export const ROTULOS_ACAO_HISTORICO: Record<string, string> = {
   recusa_volume: 'Recusa de volume',
   lacre_invalido: 'Lacre não conferiu',
   liberacao_malote: 'Liberação de malote',
+  conferido: 'Conferência do envelope (aprovado)',
+  conferido_com_diferenca: 'Conferência do envelope (com diferença)',
   login: 'Login no sistema',
   cadastro_usuario: 'Cadastro de usuário',
   alteracao_usuario: 'Alteração de usuário',

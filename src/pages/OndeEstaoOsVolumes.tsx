@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/select'
 import { IdentificacaoVolume } from '@/components/IdentificacaoVolume'
 import { VolumeDetalhesModal } from '@/components/VolumeDetalhesModal'
+import { ConferirEnvelopeModal } from '@/components/ConferirEnvelopeModal'
 import { urlFotoVolume } from '@/pages/MeusVolumes'
 import { listarTodosOsVolumes } from '@/services/volumes'
 import { buscarNomesUsuarios } from '@/services/nomesUsuarios'
@@ -53,6 +54,10 @@ export default function OndeEstaoOsVolumes() {
   // Modal de detalhe
   const [volumeSelecionado, setVolumeSelecionado] = useState<Volume | null>(null)
   const [modalAberto, setModalAberto] = useState(false)
+
+  // Modal de conferência do Gestor
+  const [volumeParaConferir, setVolumeParaConferir] = useState<Volume | null>(null)
+  const [modalConferirAberto, setModalConferirAberto] = useState(false)
   // Valor real por volume, lido de volume_conteudo (só Carrega/Gestor consegue ler)
   const [conteudos, setConteudos] = useState<Record<string, number>>({})
 
@@ -348,6 +353,8 @@ export default function OndeEstaoOsVolumes() {
                 <SelectItem value="com_motorista">Com o motorista</SelectItem>
                 <SelectItem value="no_cofre">No cofre do galpão</SelectItem>
                 <SelectItem value="com_gestor">Com o gestor</SelectItem>
+                <SelectItem value="conferido">Conferido</SelectItem>
+                <SelectItem value="conferido_com_diferenca">Conferido com diferença</SelectItem>
                 <SelectItem value="divergencia">Divergência</SelectItem>
                 <SelectItem value="cancelado">Cancelado</SelectItem>
               </SelectContent>
@@ -520,6 +527,26 @@ export default function OndeEstaoOsVolumes() {
                           </span>
                         )}
                       </div>
+
+                      {/* Botão para o Gestor conferir envelope quando estiver 'com_gestor' */}
+                      {user?.role === 'gestor' &&
+                        v.tipo === 'envelope_banco' &&
+                        v.situacao === 'com_gestor' && (
+                          <div className="mt-2 pt-2 border-t border-purple-100 flex justify-end">
+                            <Button
+                              type="button"
+                              size="sm"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                setVolumeParaConferir(v)
+                                setModalConferirAberto(true)
+                              }}
+                              className="bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs rounded-xl h-8 px-3 shadow-sm"
+                            >
+                              Conferir envelope
+                            </Button>
+                          </div>
+                        )}
                     </div>
 
                     <ChevronRight className="w-5 h-5 text-slate-400 self-center shrink-0" />
@@ -548,6 +575,21 @@ export default function OndeEstaoOsVolumes() {
         }
         aberto={modalAberto}
         onOpenChange={setModalAberto}
+        onAbrirConferencia={(vol) => {
+          setModalAberto(false)
+          setVolumeParaConferir(vol)
+          setModalConferirAberto(true)
+        }}
+      />
+
+      {/* Modal de Conferência do Envelope pelo Gestor */}
+      <ConferirEnvelopeModal
+        volume={volumeParaConferir}
+        aberto={modalConferirAberto}
+        onOpenChange={setModalConferirAberto}
+        onConferido={() => {
+          carregarDados()
+        }}
       />
     </div>
   )
