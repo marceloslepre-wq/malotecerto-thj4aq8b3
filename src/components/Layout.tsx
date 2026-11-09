@@ -158,6 +158,7 @@ export default function Layout() {
             <LogOut className="w-4 h-4" />
             <span className="text-xs font-medium">Sair do sistema</span>
           </Button>
+          {/* Versão atual da aplicação */}
           <div className="mt-2 text-center text-[10px] text-white/40 font-mono">v0.0.40</div>
         </div>
       </aside>
