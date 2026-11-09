@@ -758,7 +758,7 @@ export default function OndeEstaoOsVolumes() {
         onOpenChange={setModalDivergenciaAberto}
         valorReal={
           volumeParaDivergencia
-            ? valorRealDoVolume(volumeParaDivergencia, conteudos, podeVerValores)
+            ? valorRealDoVolume(volumeParaDivergencia, conteudos, veConteudo)
             : 0
         }
         onResolvido={() => {
@@ -793,7 +793,7 @@ function valorRealDoVolume(
 }
 
 function cnBadge(situacao?: string): string {
-  if (situacao === 'divergencia' || situacao === 'cancelado') {
+  if (situacao === 'divergencia' || situacao === 'cancelado' || situacao === 'extraviado') {
     return 'bg-red-100 text-red-700 hover:bg-red-100'
   }
   if (situacao === 'com_gestor' || situacao === 'aberto_pelo_gestor') {
