@@ -31,8 +31,8 @@ export const ROTULOS_ACAO_HISTORICO: Record<string, string> = {
   recusa_volume: 'Recusa de volume',
   lacre_invalido: 'Lacre não conferiu',
   liberacao_malote: 'Liberação de malote',
-  conferido: 'Conferência do envelope (aprovado)',
-  conferido_com_diferenca: 'Conferência do envelope (com diferença)',
+  conferido: 'Conferência (aprovado)',
+  conferido_com_diferenca: 'Conferência (com diferença)',
   divergencia_resolvida: 'Divergência resolvida (voltou ao caminho)',
   divergencia_extravio: 'Divergência resolvida (extraviado)',
   login: 'Login no sistema',
@@ -46,13 +46,18 @@ export function rotuloAcao(acao: string): string {
   return ROTULOS_ACAO_HISTORICO[acao] || acao
 }
 
-export async function listarHistorico(limite = 100): Promise<RegistroHistorico[]> {
+export async function listarHistorico(limite = 200, filtro?: string): Promise<RegistroHistorico[]> {
+  const options: Record<string, any> = {
+    sort: '-created',
+    expand: 'usuario,malote',
+  }
+  if (filtro && filtro.trim()) {
+    options.filter = filtro.trim()
+  }
+
   return pb
     .collection('historico')
-    .getList<RegistroHistorico>(1, limite, {
-      sort: '-created',
-      expand: 'usuario,malote',
-    })
+    .getList<RegistroHistorico>(1, limite, options)
     .then((res) => res.items)
 }
 

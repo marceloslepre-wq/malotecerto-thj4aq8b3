@@ -92,9 +92,9 @@ function handleLiberarMalote(e) {
 
     const situacaoAtual = volume.getString('situacao')
     if (
-      situacaoAtual === 'aberto_pelo_gestor' ||
       situacaoAtual === 'conferido' ||
-      situacaoAtual === 'conferido_com_diferenca'
+      situacaoAtual === 'conferido_com_diferenca' ||
+      situacaoAtual === 'aberto_pelo_gestor'
     ) {
       return jsonErro(400, 'Este malote já foi conferido e aberto pelo Gestor.')
     }
@@ -208,8 +208,8 @@ function handleLiberarMalote(e) {
       recConf.set('resultado', resultadoConferencia)
       txApp.save(recConf)
 
-      // 2. Atualiza volume para 'aberto_pelo_gestor'
-      volume.set('situacao', 'aberto_pelo_gestor')
+      // 2. Atualiza volume para a situação resultante da conferência: 'conferido' ou 'conferido_com_diferenca'
+      volume.set('situacao', resultadoConferencia)
       txApp.save(volume)
 
       // 3. Registra lacre como usado (se ainda não estiver gravado)

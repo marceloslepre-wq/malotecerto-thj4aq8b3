@@ -50,7 +50,7 @@ export default function Layout() {
 
   const isGestor = user.role === 'gestor'
   const isCaixa = user.role === 'caixa'
-  const podeEntregar = ['caixa', 'motorista', 'financeiro', 'gestor'].includes(user.role)
+  const podeEntregar = ['caixa', 'motorista', 'financeiro'].includes(user.role)
   const podeReceber = ['motorista', 'financeiro', 'gestor', 'caixa'].includes(user.role)
 
   // Itens de navegação de acordo com o papel com contadores padronizados
@@ -60,7 +60,6 @@ export default function Layout() {
         { path: '/alertas', label: 'Alertas', icon: Bell, badge: alertasNaoLidos },
         { path: '/onde-estao-os-volumes', label: 'Onde estão os volumes', icon: ShieldCheck },
         { path: '/gestor/entregas', label: 'Entregas', icon: Send },
-        { path: '/entregar', label: 'Entregar', icon: Send, badge: entregarProntos },
         { path: '/malotes', label: 'Malotes', icon: Briefcase },
         { path: '/historico', label: 'Histórico', icon: FileText },
         { path: '/receber', label: 'Receber', icon: PackageCheck, badge: receberPendentes },
@@ -159,7 +158,7 @@ export default function Layout() {
             <LogOut className="w-4 h-4" />
             <span className="text-xs font-medium">Sair do sistema</span>
           </Button>
-          <div className="mt-2 text-center text-[10px] text-white/40 font-mono">v0.0.36</div>
+          <div className="mt-2 text-center text-[10px] text-white/40 font-mono">v0.0.40</div>
         </div>
       </aside>
 
@@ -267,7 +266,7 @@ export default function Layout() {
             <Outlet />
           </ErrorBoundary>
           <footer className="mt-8 text-center text-[11px] text-[#5B6675]/80 font-mono">
-            Controle de Envelopes v0.0.36
+            Controle de Envelopes v0.0.40
           </footer>
         </main>
 

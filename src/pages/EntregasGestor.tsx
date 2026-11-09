@@ -12,16 +12,21 @@ import {
   XCircle,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { useAuth } from '@/context/AuthContext'
 import { listarTodasAsEntregas, listarItensDaEntrega } from '@/services/entregas'
 import { buscarNomesUsuarios } from '@/services/nomesUsuarios'
+import { buscarConteudosDosVolumes } from '@/services/volumeConteudo'
 import { formatarDataHora, formatarMoeda } from '@/lib/formatters'
 import type { Entrega, EntregaVolume } from '@/types/entregas'
 
 export default function EntregasGestor() {
   const navigate = useNavigate()
+  const { user } = useAuth()
+  const isGestor = user?.role === 'gestor'
   const [entregas, setEntregas] = useState<Entrega[]>([])
   const [itensPorEntrega, setItensPorEntrega] = useState<Record<string, EntregaVolume[]>>({})
   const [nomesUsuarios, setNomesUsuarios] = useState<Record<string, string>>({})
+  const [conteudosPorVolume, setConteudosPorVolume] = useState<Record<string, number>>({})
   const [carregando, setCarregando] = useState(true)
 
   useEffect(() => {
@@ -46,15 +51,36 @@ export default function EntregasGestor() {
 
         // Buscar itens de cada entrega para somar total e quantidades
         const mapaItens: Record<string, EntregaVolume[]> = {}
+        const todosVolumesIds: string[] = []
+
         for (const e of lista) {
           try {
             const itens = await listarItensDaEntrega(e.id)
             mapaItens[e.id] = itens
+            for (const it of itens) {
+              if (it.volume) todosVolumesIds.push(it.volume)
+            }
           } catch {
             /* intentionally ignored */
           }
         }
         if (ativo) setItensPorEntrega(mapaItens)
+
+        // Se for gestor, buscar valores reais de volume_conteudo
+        if (isGestor && todosVolumesIds.length > 0) {
+          try {
+            const conteudosMap = await buscarConteudosDosVolumes(todosVolumesIds)
+            const mapaValores: Record<string, number> = {}
+            for (const [volId, c] of Object.entries(conteudosMap)) {
+              if (c && typeof c.valor === 'number') {
+                mapaValores[volId] = c.valor
+              }
+            }
+            if (ativo) setConteudosPorVolume(mapaValores)
+          } catch (e) {
+            console.error('Erro ao buscar volume_conteudo para entregas do gestor:', e)
+          }
+        }
       })
       .catch((err) => {
         console.error('Erro ao listar entregas:', err)
@@ -66,7 +92,7 @@ export default function EntregasGestor() {
     return () => {
       ativo = false
     }
-  }, [])
+  }, [isGestor])
 
   return (
     <div className="space-y-6 animate-fade-in pb-12">
@@ -89,10 +115,18 @@ export default function EntregasGestor() {
         <ul className="space-y-3">
           {entregas.map((entrega) => {
             const itens = itensPorEntrega[entrega.id] || []
-            const totalValor = itens.reduce(
-              (acc, item) => acc + (item.expand?.volume?.valor || 0),
-              0,
-            )
+            const totalValor = itens.reduce((acc, item) => {
+              if (!isGestor) return 0
+              const volId = item.volume
+              const doConteudo = volId ? conteudosPorVolume[volId] : undefined
+              const valorFinal =
+                typeof doConteudo === 'number'
+                  ? doConteudo
+                  : typeof item.expand?.volume?.valor === 'number'
+                    ? item.expand.volume.valor
+                    : 0
+              return acc + valorFinal
+            }, 0)
             const nomeEntregador =
               entrega.expand?.entregou_por?.name || nomesUsuarios[entrega.entregou_por] || '—'
             const nomeRecebedor =
@@ -147,9 +181,13 @@ export default function EntregasGestor() {
                       <strong>{itens.length}</strong> volume(s)
                     </span>
                   </div>
-                  <div className="text-sm font-bold text-[#173A5F]">
-                    Total: {formatarMoeda(totalValor)}
-                  </div>
+                  {isGestor ? (
+                    <div className="text-sm font-bold text-[#173A5F]">
+                      Total: {formatarMoeda(totalValor)}
+                    </div>
+                  ) : (
+                    <div className="text-xs text-[#5B6675] italic">Valor restrito ao Gestor</div>
+                  )}
                 </div>
               </li>
             )

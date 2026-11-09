@@ -134,10 +134,10 @@ export default function OndeEstaoOsVolumes() {
     const noCofre = volumes.filter(
       (v) => v.situacao === 'no_cofre' || v.situacao === 'com_financeiro',
     )
-    const comGestor = volumes.filter(
-      (v) => v.situacao === 'com_gestor' || v.situacao === 'aberto_pelo_gestor',
+    const comGestor = volumes.filter((v) => v.situacao === 'com_gestor')
+    const conferidos = volumes.filter(
+      (v) => v.situacao === 'conferido' || v.situacao === 'aberto_pelo_gestor',
     )
-    const conferidos = volumes.filter((v) => v.situacao === 'conferido')
     const comDiferenca = volumes.filter((v) => v.situacao === 'conferido_com_diferenca')
     const divergencia = volumes.filter((v) => v.situacao === 'divergencia')
 
@@ -185,7 +185,9 @@ export default function OndeEstaoOsVolumes() {
         if (filtroSituacao === 'no_cofre') {
           if (v.situacao !== 'no_cofre' && v.situacao !== 'com_financeiro') return false
         } else if (filtroSituacao === 'com_gestor') {
-          if (v.situacao !== 'com_gestor' && v.situacao !== 'aberto_pelo_gestor') return false
+          if (v.situacao !== 'com_gestor') return false
+        } else if (filtroSituacao === 'conferido') {
+          if (v.situacao !== 'conferido' && v.situacao !== 'aberto_pelo_gestor') return false
         } else if (v.situacao !== filtroSituacao) {
           return false
         }
