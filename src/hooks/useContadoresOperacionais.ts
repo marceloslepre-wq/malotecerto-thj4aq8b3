@@ -20,6 +20,7 @@ export function dispararAtualizacaoContadores() {
     window.dispatchEvent(new CustomEvent(EVENTO_ATUALIZACAO_VOLUMES))
     // Mantém retrocompatibilidade com o evento já existente 'entrega-confirmada'
     window.dispatchEvent(new CustomEvent('entrega-confirmada'))
+    window.dispatchEvent(new CustomEvent('controle-alertas-atualizado'))
   }
 }
 

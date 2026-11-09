@@ -72,6 +72,43 @@ routerAdd('POST', '/backend/v1/conferir-lacre', (e) => {
         // Falha no registro não interrompe resposta
       }
 
+      // Gera alerta para o Gestor: número de lacre não conferiu no recebimento
+      try {
+        let quemEstavaComVolume = volume.getString('responsavel_atual')
+        if (entregaId) {
+          try {
+            const entRec = $app.findRecordById('entregas', entregaId)
+            const remetente = entRec.getString('entregou_por')
+            if (remetente) {
+              quemEstavaComVolume = remetente
+            }
+          } catch (_) {}
+        }
+
+        const alertasCol = $app.findCollectionByNameOrId('alertas')
+        const alertaRec = new Record(alertasCol)
+        alertaRec.set('tipo', 'lacre_nao_conferiu')
+        alertaRec.set('volume', volumeId)
+        if (entregaId) {
+          alertaRec.set('entrega', entregaId)
+        }
+        alertaRec.set(
+          'motivo',
+          'Lacre digitado não conferiu no recebimento: "' +
+            digitado +
+            '" (informado por ' +
+            authUser.getString('name') +
+            ')',
+        )
+        if (quemEstavaComVolume) {
+          alertaRec.set('usuario_envolvido', quemEstavaComVolume)
+        }
+        alertaRec.set('lido', false)
+        $app.save(alertaRec)
+      } catch (_) {
+        // Falha no alerta não interrompe resposta
+      }
+
       // Registra no histórico permanente
       try {
         const histCol = $app.findCollectionByNameOrId('historico')

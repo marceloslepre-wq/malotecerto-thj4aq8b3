@@ -29,6 +29,7 @@ import MeusVolumes from './pages/MeusVolumes'
 import EntregarVolumes from './pages/EntregarVolumes'
 import ReceberVolumes from './pages/ReceberVolumes'
 import EntregaComprovante from './pages/EntregaComprovante'
+import AlertasGestor from './pages/AlertasGestor'
 import NotFound from './pages/NotFound'
 
 const App = () => (
@@ -101,6 +102,14 @@ const App = () => (
             />
 
             {/* Rotas exclusivas do Gestor */}
+            <Route
+              path="/alertas"
+              element={
+                <ProtectedRoute permitirApenasGestor>
+                  <AlertasGestor />
+                </ProtectedRoute>
+              }
+            />
             <Route
               path="/onde-estao-os-volumes"
               element={

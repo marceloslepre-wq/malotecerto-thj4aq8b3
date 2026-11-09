@@ -47,13 +47,47 @@ routerAdd('POST', '/backend/v1/lacre-tentativas', (e) => {
     const ltCol = $app.findCollectionByNameOrId('lacre_tentativas')
     const rec = new Record(ltCol)
     rec.set('volume', volumeId)
-    rec.set('usuario', authUser.id)
-    rec.set('lacre_esperado', lacreEsperado)
+    rec.set('tentado_por', authUser.id)
     rec.set('lacre_digitado', lacreDigitado)
     if (entregaId) {
       rec.set('entrega', entregaId)
     }
     $app.save(rec)
+
+    // Gera alerta se ainda não existir alerta não lido recente
+    try {
+      let quemEstavaComVolume = volume.getString('responsavel_atual')
+      if (entregaId) {
+        try {
+          const entRec = $app.findRecordById('entregas', entregaId)
+          const remetente = entRec.getString('entregou_por')
+          if (remetente) {
+            quemEstavaComVolume = remetente
+          }
+        } catch (_) {}
+      }
+
+      const alertasCol = $app.findCollectionByNameOrId('alertas')
+      const alertaRec = new Record(alertasCol)
+      alertaRec.set('tipo', 'lacre_nao_conferiu')
+      alertaRec.set('volume', volumeId)
+      if (entregaId) {
+        alertaRec.set('entrega', entregaId)
+      }
+      alertaRec.set(
+        'motivo',
+        'Lacre digitado não conferiu no recebimento: "' +
+          lacreDigitado +
+          '" (informado por ' +
+          authUser.getString('name') +
+          ')',
+      )
+      if (quemEstavaComVolume) {
+        alertaRec.set('usuario_envolvido', quemEstavaComVolume)
+      }
+      alertaRec.set('lido', false)
+      $app.save(alertaRec)
+    } catch (_) {}
 
     return e.json(200, {
       ok: true,

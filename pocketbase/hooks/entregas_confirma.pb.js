@@ -271,6 +271,35 @@ routerAdd('POST', '/backend/v1/entregas/{id}/confirmar', (e) => {
           }
         }
 
+        // Geração de Alertas para Gestor em caso de recusa de volumes
+        try {
+          const alertasCol = txApp.findCollectionByNameOrId('alertas')
+          for (let i = 0; i < itensBanco.length; i++) {
+            const vId = itensBanco[i].getString('volume')
+            const dp = mapaPayload[vId] || {}
+            if (dp.resultado === 'recusado') {
+              const opt = (dp.motivo_opcao || '').toString()
+              const txt = (dp.motivo_texto || '').toString()
+              const motivoCompleto =
+                'Volume recusado na Entrega nº ' +
+                entrega.getInt('numero') +
+                ': ' +
+                opt +
+                (txt ? ' (' + txt + ')' : '')
+
+              const alertaRec = new Record(alertasCol)
+              alertaRec.set('tipo', 'recusa')
+              alertaRec.set('volume', vId)
+              alertaRec.set('entrega', id)
+              alertaRec.set('motivo', motivoCompleto)
+              // Quem estava com o volume quando aconteceu: entregou_por (o remetente da entrega)
+              alertaRec.set('usuario_envolvido', entrega.getString('entregou_por'))
+              alertaRec.set('lido', false)
+              txApp.save(alertaRec)
+            }
+          }
+        } catch (_) {}
+
         // Registro de confirmação da entrega
         const histConfirma = new Record(histCol)
         histConfirma.set('usuario', authUser.id)

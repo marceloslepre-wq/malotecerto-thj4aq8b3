@@ -236,6 +236,39 @@ routerAdd('POST', '/backend/v1/volumes/{id}/conferir-envelope', (e) => {
         hist.set('detalhes', detalheTexto)
         txApp.save(hist)
       } catch (_) {}
+
+      // 4. Se a conferência terminou com diferença, gera alerta para a Central de Alertas
+      if (resultado === 'conferido_com_diferenca') {
+        try {
+          const alertasCol = txApp.findCollectionByNameOrId('alertas')
+          const alertaRec = new Record(alertasCol)
+          alertaRec.set('tipo', 'conferencia_diferenca')
+          alertaRec.set('volume', volume.id)
+          // Quem entregou ao gestor (responsável anterior) ou responsavel_atual antes de gestor
+          const respAnterior = volume.getString('responsavel_anterior')
+          if (respAnterior) {
+            alertaRec.set('usuario_envolvido', respAnterior)
+          } else {
+            alertaRec.set('usuario_envolvido', volume.getString('criado_por'))
+          }
+          const sinal = diferenca >= 0 ? '+' : ''
+          const motivoDiferenca =
+            'Conferência final terminou com diferença de ' +
+            sinal +
+            'R$ ' +
+            diferenca.toFixed(2).replace('.', ',') +
+            ' (Declarado: R$ ' +
+            valorDeclarado.toFixed(2).replace('.', ',') +
+            ' | Contado: R$ ' +
+            valorContadoArredondado.toFixed(2).replace('.', ',') +
+            ')' +
+            (observacao ? '. Obs: ' + observacao : '')
+
+          alertaRec.set('motivo', motivoDiferenca)
+          alertaRec.set('lido', false)
+          txApp.save(alertaRec)
+        } catch (_) {}
+      }
     })
 
     return e.json(200, {

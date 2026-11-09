@@ -295,6 +295,38 @@ function handleLiberarMalote(e) {
         )
         txApp.save(histLib)
       } catch (_) {}
+
+      // 6. Se conferência do malote teve diferença, gera alerta para a Central de Alertas
+      if (resultadoConferencia === 'conferido_com_diferenca') {
+        try {
+          const alertasCol = txApp.findCollectionByNameOrId('alertas')
+          const alertaRec = new Record(alertasCol)
+          alertaRec.set('tipo', 'conferencia_diferenca')
+          alertaRec.set('volume', volume.id)
+          const respAnterior = volume.getString('responsavel_anterior')
+          if (respAnterior) {
+            alertaRec.set('usuario_envolvido', respAnterior)
+          } else {
+            alertaRec.set('usuario_envolvido', volume.getString('criado_por'))
+          }
+          const sinal = diferenca >= 0 ? '+' : ''
+          const motivoDiferenca =
+            'Conferência do malote terminou com diferença de ' +
+            sinal +
+            'R$ ' +
+            diferenca.toFixed(2).replace('.', ',') +
+            ' (Declarado: R$ ' +
+            valorDeclarado.toFixed(2).replace('.', ',') +
+            ' | Contado: R$ ' +
+            valorContadoArredondado.toFixed(2).replace('.', ',') +
+            ')' +
+            (observacao ? '. Obs: ' + observacao : '')
+
+          alertaRec.set('motivo', motivoDiferenca)
+          alertaRec.set('lido', false)
+          txApp.save(alertaRec)
+        } catch (_) {}
+      }
     })
 
     return e.json(200, {

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-09T19:49:59.960Z",
+  "generatedAt": "2026-11-09T19:59:40.559Z",
   "collections": [
     {
       "name": "users",
@@ -848,6 +848,79 @@
       "indexes": [
         "CREATE INDEX idx_vol_conf_volume ON volume_conferencias (volume)",
         "CREATE INDEX idx_vol_conf_gestor ON volume_conferencias (gestor)"
+      ]
+    },
+    {
+      "name": "alertas",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\" && @request.auth.role = \"gestor\"",
+        "view": "@request.auth.id != \"\" && @request.auth.role = \"gestor\"",
+        "create": null,
+        "update": "@request.auth.id != \"\" && @request.auth.role = \"gestor\" && @request.body.tipo:changed = false && @request.body.volume:changed = false && @request.body.entrega:changed = false && @request.body.motivo:changed = false && @request.body.usuario_envolvido:changed = false",
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "tipo",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["recusa", "lacre_nao_conferiu", "conferencia_diferenca"]
+        },
+        {
+          "name": "volume",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "volumes"
+        },
+        {
+          "name": "entrega",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "entregas"
+        },
+        {
+          "name": "motivo",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "usuario_envolvido",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "lido",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_alertas_tipo ON alertas (tipo)",
+        "CREATE INDEX idx_alertas_volume ON alertas (volume)",
+        "CREATE INDEX idx_alertas_lido ON alertas (lido)",
+        "CREATE INDEX idx_alertas_created ON alertas (created)"
       ]
     }
   ]

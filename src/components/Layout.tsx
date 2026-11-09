@@ -15,11 +15,13 @@ import {
   Send,
   PackageCheck,
   FileText,
+  Bell,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { rotuloPapel } from '@/lib/formatters'
 import { Button } from '@/components/ui/button'
 import { useContadoresOperacionais } from '@/hooks/useContadoresOperacionais'
+import { useAlertasGestor } from '@/hooks/useAlertasGestor'
 
 export default function Layout() {
   const { user, logout } = useAuth()
@@ -27,6 +29,7 @@ export default function Layout() {
   const location = useLocation()
   const [isScrolled, setIsScrolled] = useState(false)
   const { receberPendentes, entregarProntos } = useContadoresOperacionais(user)
+  const { naoLidos: alertasNaoLidos } = useAlertasGestor(user)
 
   useEffect(() => {
     const handleScroll = () => {
@@ -53,6 +56,7 @@ export default function Layout() {
   const navItems: { path: string; label: string; icon: typeof Home; badge?: number }[] = isGestor
     ? [
         { path: '/inicio', label: 'Início', icon: Home },
+        { path: '/alertas', label: 'Alertas', icon: Bell, badge: alertasNaoLidos },
         { path: '/onde-estao-os-volumes', label: 'Onde estão os volumes', icon: ShieldCheck },
         { path: '/gestor/entregas', label: 'Entregas', icon: Send },
         { path: '/entregar', label: 'Entregar', icon: Send, badge: entregarProntos },
@@ -153,7 +157,7 @@ export default function Layout() {
             <LogOut className="w-4 h-4" />
             <span className="text-xs font-medium">Sair do sistema</span>
           </Button>
-          <div className="mt-2 text-center text-[10px] text-white/40 font-mono">v0.0.34</div>
+          <div className="mt-2 text-center text-[10px] text-white/40 font-mono">v0.0.35</div>
         </div>
       </aside>
 
@@ -189,6 +193,28 @@ export default function Layout() {
 
           {/* Avatar e Perfil à direita */}
           <div className="flex items-center gap-2 sm:gap-3">
+            {/* Ícone de Sino do Gestor com contador de não lidos */}
+            {isGestor && (
+              <button
+                onClick={() => navigate('/alertas')}
+                className={cn(
+                  'relative p-2 rounded-xl transition-all press-pop flex items-center justify-center',
+                  location.pathname === '/alertas'
+                    ? 'bg-[#173A5F] text-white shadow-sm'
+                    : 'bg-white hover:bg-black/5 text-[#173A5F] border border-black/10',
+                )}
+                title="Central de Alertas do Gestor"
+                aria-label="Central de Alertas"
+              >
+                <Bell className="w-5 h-5" />
+                {alertasNaoLidos > 0 && (
+                  <span className="absolute -top-1 -right-1 inline-flex items-center justify-center min-w-[20px] h-[20px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold shadow-sm ring-2 ring-white animate-pulse">
+                    {alertasNaoLidos > 99 ? '99+' : alertasNaoLidos}
+                  </span>
+                )}
+              </button>
+            )}
+
             {podeReceber && receberPendentes > 0 && (
               <button
                 onClick={() => navigate('/receber')}
