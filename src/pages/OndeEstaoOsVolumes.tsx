@@ -280,7 +280,7 @@ export default function OndeEstaoOsVolumes() {
           </p>
         </div>
 
-        {/* Conferidos */}
+        {/* Conferidos - Versão 0.0.32 */}
         <div
           onClick={() => alternarFiltroSituacao('conferido')}
           className={[
