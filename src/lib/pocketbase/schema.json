@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-09T20:12:03.958Z",
+  "generatedAt": "2026-11-09T20:26:30.330Z",
   "collections": [
     {
       "name": "users",
@@ -315,7 +315,8 @@
             "com_financeiro",
             "aberto_pelo_gestor",
             "conferido",
-            "conferido_com_diferenca"
+            "conferido_com_diferenca",
+            "extraviado"
           ]
         },
         {
@@ -391,6 +392,12 @@
           "required": false,
           "system": false,
           "collectionRef": "users"
+        },
+        {
+          "name": "valor_perda",
+          "type": "number",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [

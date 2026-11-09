@@ -63,6 +63,7 @@ export type SituacaoVolume =
   | 'aberto_pelo_gestor'
   | 'conferido'
   | 'conferido_com_diferenca'
+  | 'extraviado'
 export interface Volume {
   id: string
   collectionId?: string
@@ -73,6 +74,7 @@ export interface Volume {
   malote?: string
   lacre?: string
   valor: number
+  valor_perda?: number
   documentos?: string
   foto: string
   observacao?: string

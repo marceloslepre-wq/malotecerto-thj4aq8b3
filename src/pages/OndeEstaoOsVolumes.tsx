@@ -27,6 +27,7 @@ import { useAuth } from '@/context/AuthContext'
 import { IdentificacaoVolume } from '@/components/IdentificacaoVolume'
 import { VolumeDetalhesModal } from '@/components/VolumeDetalhesModal'
 import { ConferirEnvelopeModal } from '@/components/ConferirEnvelopeModal'
+import { ResolverDivergenciaModal } from '@/components/ResolverDivergenciaModal'
 import { urlFotoVolume } from '@/pages/MeusVolumes'
 import { listarTodosOsVolumes } from '@/services/volumes'
 import { buscarNomesUsuarios } from '@/services/nomesUsuarios'
@@ -67,6 +68,9 @@ export default function OndeEstaoOsVolumes() {
   // Modal de conferência do Gestor
   const [volumeParaConferir, setVolumeParaConferir] = useState<Volume | null>(null)
   const [modalConferirAberto, setModalConferirAberto] = useState(false)
+  // Modal de resolução de divergência do Gestor
+  const [volumeParaDivergencia, setVolumeParaDivergencia] = useState<Volume | null>(null)
+  const [modalDivergenciaAberto, setModalDivergenciaAberto] = useState(false)
   // Valor real por volume, lido de volume_conteudo (só Carrega/Gestor consegue ler)
   const [conteudos, setConteudos] = useState<Record<string, number>>({})
   // Conferências dos volumes para exibir quando encerrado
@@ -689,6 +693,24 @@ export default function OndeEstaoOsVolumes() {
                           </Button>
                         </div>
                       )}
+
+                      {/* Botão para o Gestor resolver divergência */}
+                      {user?.role === 'gestor' && v.situacao === 'divergencia' && (
+                        <div className="mt-2 pt-2 border-t border-red-100 flex justify-end">
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setVolumeParaDivergencia(v)
+                              setModalDivergenciaAberto(true)
+                            }}
+                            className="bg-red-600 hover:bg-red-700 text-white font-bold text-xs rounded-xl h-8 px-3 shadow-sm"
+                          >
+                            Resolver divergência
+                          </Button>
+                        </div>
+                      )}
                     </div>
 
                     <ChevronRight className="w-5 h-5 text-slate-400 self-center shrink-0" />
@@ -721,6 +743,26 @@ export default function OndeEstaoOsVolumes() {
           setModalAberto(false)
           setVolumeParaConferir(vol)
           setModalConferirAberto(true)
+        }}
+        onAbrirResolucaoDivergencia={(vol) => {
+          setModalAberto(false)
+          setVolumeParaDivergencia(vol)
+          setModalDivergenciaAberto(true)
+        }}
+      />
+
+      {/* Modal de Resolução de Divergência pelo Gestor */}
+      <ResolverDivergenciaModal
+        volume={volumeParaDivergencia}
+        aberto={modalDivergenciaAberto}
+        onOpenChange={setModalDivergenciaAberto}
+        valorReal={
+          volumeParaDivergencia
+            ? valorRealDoVolume(volumeParaDivergencia, conteudos, podeVerValores)
+            : 0
+        }
+        onResolvido={() => {
+          carregarDados()
         }}
       />
 

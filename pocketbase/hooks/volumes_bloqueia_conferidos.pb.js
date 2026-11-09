@@ -13,10 +13,11 @@ onRecordUpdate((e) => {
     if (
       sitOrig === 'conferido' ||
       sitOrig === 'conferido_com_diferenca' ||
-      sitOrig === 'aberto_pelo_gestor'
+      sitOrig === 'aberto_pelo_gestor' ||
+      sitOrig === 'extraviado'
     ) {
       throw new BadRequestError(
-        'Este volume já foi conferido/aberto pelo Gestor e não pode mais ser alterado.',
+        'Este volume já foi conferido/encerrado pelo Gestor e não pode mais ser alterado.',
       )
     }
   }
@@ -25,9 +26,14 @@ onRecordUpdate((e) => {
 
 onRecordDelete((e) => {
   const sit = e.record.getString('situacao')
-  if (sit === 'conferido' || sit === 'conferido_com_diferenca' || sit === 'aberto_pelo_gestor') {
+  if (
+    sit === 'conferido' ||
+    sit === 'conferido_com_diferenca' ||
+    sit === 'aberto_pelo_gestor' ||
+    sit === 'extraviado'
+  ) {
     throw new BadRequestError(
-      'Este volume já foi conferido/aberto pelo Gestor e não pode ser excluído.',
+      'Este volume já foi conferido/encerrado pelo Gestor e não pode ser excluído.',
     )
   }
   e.next()

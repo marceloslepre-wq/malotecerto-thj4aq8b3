@@ -4,6 +4,7 @@ import { useAuth } from '@/context/AuthContext'
 import { useAlertasGestor } from '@/hooks/useAlertasGestor'
 import { IdentificacaoVolume } from '@/components/IdentificacaoVolume'
 import { VolumeDetalhesModal } from '@/components/VolumeDetalhesModal'
+import { ResolverDivergenciaModal } from '@/components/ResolverDivergenciaModal'
 import { formatarDataHora } from '@/lib/formatters'
 import { ROTULOS_TIPO_ALERTA, type Alerta } from '@/services/alertas'
 import { buscarVolumePorId } from '@/services/volumes'
@@ -42,6 +43,9 @@ export default function AlertasGestor() {
   const [volumeSelecionado, setVolumeSelecionado] = useState<Volume | null>(null)
   const [modalAberto, setModalAberto] = useState(false)
   const [carregandoVolume, setCarregandoVolume] = useState(false)
+  // Modal de resolução de divergência do Gestor
+  const [volumeParaDivergencia, setVolumeParaDivergencia] = useState<Volume | null>(null)
+  const [modalDivergenciaAberto, setModalDivergenciaAberto] = useState(false)
 
   useEffect(() => {
     recarregarLista()
@@ -426,6 +430,21 @@ export default function AlertasGestor() {
         volume={volumeSelecionado}
         aberto={modalAberto}
         onOpenChange={setModalAberto}
+        onAbrirResolucaoDivergencia={(vol) => {
+          setModalAberto(false)
+          setVolumeParaDivergencia(vol)
+          setModalDivergenciaAberto(true)
+        }}
+      />
+
+      {/* Modal de resolução de divergência do Gestor */}
+      <ResolverDivergenciaModal
+        volume={volumeParaDivergencia}
+        aberto={modalDivergenciaAberto}
+        onOpenChange={setModalDivergenciaAberto}
+        onResolvido={() => {
+          recarregarLista()
+        }}
       />
     </div>
   )

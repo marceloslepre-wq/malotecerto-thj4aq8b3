@@ -33,6 +33,8 @@ export const ROTULOS_ACAO_HISTORICO: Record<string, string> = {
   liberacao_malote: 'Liberação de malote',
   conferido: 'Conferência do envelope (aprovado)',
   conferido_com_diferenca: 'Conferência do envelope (com diferença)',
+  divergencia_resolvida: 'Divergência resolvida (voltou ao caminho)',
+  divergencia_extravio: 'Divergência resolvida (extraviado)',
   login: 'Login no sistema',
   cadastro_usuario: 'Cadastro de usuário',
   alteracao_usuario: 'Alteração de usuário',

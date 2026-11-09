@@ -46,6 +46,7 @@ interface VolumeDetalhesModalProps {
   onOpenChange: (aberto: boolean) => void
   onVolumeAtualizado?: (volume: Volume) => void
   onAbrirConferencia?: (volume: Volume) => void
+  onAbrirResolucaoDivergencia?: (volume: Volume) => void
 }
 
 export function VolumeDetalhesModal({
@@ -55,6 +56,7 @@ export function VolumeDetalhesModal({
   aberto,
   onOpenChange,
   onAbrirConferencia,
+  onAbrirResolucaoDivergencia,
 }: VolumeDetalhesModalProps) {
   const { user } = useAuth()
   const veConteudo = usePodeVerConteudo()
@@ -303,7 +305,9 @@ export function VolumeDetalhesModal({
                     <span className="font-semibold text-emerald-950 flex items-start gap-1 mt-0.5 text-xs">
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
                       <span>
-                        conferido por {nomeConferente} em {formatarDataHora(dataConferencia)}
+                        {(volume.situacao as string) === 'extraviado'
+                          ? `encerrado como extraviado em ${formatarDataHora(dataConferencia)}`
+                          : `conferido por ${nomeConferente} em ${formatarDataHora(dataConferencia)}`}
                       </span>
                     </span>
                   </>
@@ -341,12 +345,27 @@ export function VolumeDetalhesModal({
           )
         })()}
 
-        {/* Alerta de Divergência ou Cancelamento */}
+        {/* Alerta de Divergência com Ação do Gestor ou Cancelamento */}
         {divergencia && (
-          <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800 space-y-1">
-            <div className="font-bold flex items-center gap-1 text-red-900">
-              <AlertTriangle className="w-4 h-4 text-red-600" />
-              Volume com Divergência
+          <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800 space-y-2">
+            <div className="font-bold flex items-center justify-between text-red-900">
+              <div className="flex items-center gap-1.5">
+                <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
+                <span className="text-sm">Volume com Divergência</span>
+              </div>
+              {user?.role === 'gestor' && onAbrirResolucaoDivergencia && (
+                <Button
+                  size="sm"
+                  type="button"
+                  onClick={() => {
+                    onOpenChange(false)
+                    onAbrirResolucaoDivergencia(volume)
+                  }}
+                  className="bg-red-600 hover:bg-red-700 text-white font-bold text-xs h-8 px-3 rounded-lg shadow-sm"
+                >
+                  Resolver divergência
+                </Button>
+              )}
             </div>
             {volume.divergencia_opcao && (
               <p>
@@ -354,8 +373,14 @@ export function VolumeDetalhesModal({
               </p>
             )}
             {volume.divergencia_motivo && (
-              <p>
+              <p className="bg-white/80 p-2 rounded border border-red-100 text-red-950 font-medium">
                 <strong>Motivo:</strong> {volume.divergencia_motivo}
+              </p>
+            )}
+            {user?.role === 'gestor' && onAbrirResolucaoDivergencia && (
+              <p className="text-[11px] text-red-700 pt-1">
+                Como Gestor, você pode resolver este volume escolhendo se ele foi encontrado (voltar
+                ao caminho) ou se deve ser encerrado como extraviado.
               </p>
             )}
           </div>
@@ -635,6 +660,22 @@ function construirLinhaDoTempo(
         dataHora: dataHoraStr,
         status: 'concluida',
       })
+    } else if (acao === 'divergencia_resolvida') {
+      etapas.push({
+        titulo: `Divergência resolvida: voltou ao caminho`,
+        detalhes: h.detalhes || `Resolução confirmada pelo Gestor ${nomeUser}`,
+        dataHora: dataHoraStr,
+        status: 'concluida',
+        variante: 'perigo',
+      })
+    } else if (acao === 'divergencia_extravio') {
+      etapas.push({
+        titulo: `Resolvido como extravio`,
+        detalhes: h.detalhes || `Volume encerrado como perda pelo Gestor ${nomeUser}`,
+        dataHora: dataHoraStr,
+        status: 'concluida',
+        variante: 'perigo',
+      })
     }
   }
 
@@ -788,7 +829,7 @@ function extrairObservacaoHistorico(detalhes?: string): string {
 }
 
 function cnBadge(situacao?: string): string {
-  if (situacao === 'divergencia' || situacao === 'cancelado') {
+  if (situacao === 'divergencia' || situacao === 'cancelado' || situacao === 'extraviado') {
     return 'bg-red-100 text-red-700 hover:bg-red-100'
   }
   if (situacao === 'conferido_com_diferenca') {

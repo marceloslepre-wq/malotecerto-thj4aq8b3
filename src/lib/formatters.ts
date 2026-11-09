@@ -171,6 +171,12 @@ export const SITUACOES_VOLUME: Record<
     text: 'text-amber-700',
     border: 'border-amber-200',
   },
+  extraviado: {
+    label: 'Extraviado',
+    bg: 'bg-rose-50',
+    text: 'text-rose-700',
+    border: 'border-rose-200',
+  },
 }
 
 export function rotuloSituacaoVolume(situacao?: string | null): string {
