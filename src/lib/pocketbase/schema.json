@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-09T19:59:40.559Z",
+  "generatedAt": "2026-11-09T20:12:03.958Z",
   "collections": [
     {
       "name": "users",
@@ -857,7 +857,7 @@
         "list": "@request.auth.id != \"\" && @request.auth.role = \"gestor\"",
         "view": "@request.auth.id != \"\" && @request.auth.role = \"gestor\"",
         "create": null,
-        "update": "@request.auth.id != \"\" && @request.auth.role = \"gestor\" && @request.body.tipo:changed = false && @request.body.volume:changed = false && @request.body.entrega:changed = false && @request.body.motivo:changed = false && @request.body.usuario_envolvido:changed = false",
+        "update": "@request.auth.id != \"\" && @request.auth.role = \"gestor\" && @request.body.tipo:changed = false && @request.body.volume:changed = false && @request.body.entrega:changed = false && @request.body.motivo:changed = false && @request.body.usuario_envolvido:changed = false && @request.body.situacao_volume:changed = false && @request.body.dias_parado:changed = false && @request.body.parado_desde:changed = false",
         "delete": null
       },
       "fields": [
@@ -866,7 +866,7 @@
           "type": "select",
           "required": true,
           "system": false,
-          "selectValues": ["recusa", "lacre_nao_conferiu", "conferencia_diferenca"]
+          "selectValues": ["recusa", "lacre_nao_conferiu", "conferencia_diferenca", "volume_parado"]
         },
         {
           "name": "volume",
@@ -914,6 +914,24 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "situacao_volume",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "dias_parado",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "parado_desde",
+          "type": "date",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
@@ -922,6 +940,58 @@
         "CREATE INDEX idx_alertas_lido ON alertas (lido)",
         "CREATE INDEX idx_alertas_created ON alertas (created)"
       ]
+    },
+    {
+      "name": "configuracoes",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\" && @request.auth.role = \"gestor\"",
+        "view": "@request.auth.id != \"\" && @request.auth.role = \"gestor\"",
+        "create": "@request.auth.id != \"\" && @request.auth.role = \"gestor\"",
+        "update": "@request.auth.id != \"\" && @request.auth.role = \"gestor\"",
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "chave",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "dias_na_loja",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "dias_com_motorista",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "dias_no_cofre",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE UNIQUE INDEX idx_configuracoes_chave ON configuracoes (chave)"]
     }
   ]
 }

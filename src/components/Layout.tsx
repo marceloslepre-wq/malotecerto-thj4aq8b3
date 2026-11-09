@@ -16,6 +16,7 @@ import {
   PackageCheck,
   FileText,
   Bell,
+  Settings,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { rotuloPapel } from '@/lib/formatters'
@@ -66,6 +67,7 @@ export default function Layout() {
         { path: '/meus-volumes', label: 'Meus volumes', icon: Package },
         { path: '/lojas', label: 'Lojas', icon: Store },
         { path: '/usuarios', label: 'Usuários', icon: Users },
+        { path: '/configuracoes', label: 'Configurações', icon: Settings },
         { path: '/perfil', label: 'Perfil', icon: User },
       ]
     : isCaixa
@@ -157,7 +159,7 @@ export default function Layout() {
             <LogOut className="w-4 h-4" />
             <span className="text-xs font-medium">Sair do sistema</span>
           </Button>
-          <div className="mt-2 text-center text-[10px] text-white/40 font-mono">v0.0.35</div>
+          <div className="mt-2 text-center text-[10px] text-white/40 font-mono">v0.0.36</div>
         </div>
       </aside>
 
@@ -264,11 +266,23 @@ export default function Layout() {
           <ErrorBoundary>
             <Outlet />
           </ErrorBoundary>
+          <footer className="mt-8 text-center text-[11px] text-[#5B6675]/80 font-mono">
+            Controle de Envelopes v0.0.36
+          </footer>
         </main>
 
         {/* BARRA DE NAVEGAÇÃO INFERIOR MOBILE (< 768px) */}
-        <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-[#173A5F]/10 z-40 px-2 py-1 flex items-center justify-around shadow-[0_-4px_20px_rgba(23,58,95,0.06)]">
-          {navItems.map((item) => {
+        <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-[#173A5F]/10 z-40 px-2 py-1 flex items-center justify-around shadow-[0_-4px_20px_rgba(23,58,95,0.06)] overflow-x-auto">
+          {(isGestor
+            ? [
+                { path: '/inicio', label: 'Início', icon: Home },
+                { path: '/alertas', label: 'Alertas', icon: Bell, badge: alertasNaoLidos },
+                { path: '/onde-estao-os-volumes', label: 'Volumes', icon: ShieldCheck },
+                { path: '/configuracoes', label: 'Ajustes', icon: Settings },
+                { path: '/perfil', label: 'Perfil', icon: User },
+              ]
+            : navItems
+          ).map((item) => {
             const Icon = item.icon
             const isActive = location.pathname === item.path
             return (

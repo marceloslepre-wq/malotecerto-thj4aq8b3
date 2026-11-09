@@ -2,7 +2,7 @@ import pb from '@/lib/pocketbase/client'
 import type { Volume, UserRecord } from '@/types/database'
 import type { Entrega } from '@/types/entregas'
 
-export type TipoAlerta = 'recusa' | 'lacre_nao_conferiu' | 'conferencia_diferenca'
+export type TipoAlerta = 'recusa' | 'lacre_nao_conferiu' | 'conferencia_diferenca' | 'volume_parado'
 
 export interface Alerta {
   id: string
@@ -11,6 +11,9 @@ export interface Alerta {
   entrega?: string
   motivo: string
   usuario_envolvido?: string
+  situacao_volume?: string
+  dias_parado?: number
+  parado_desde?: string
   lido: boolean
   created: string
   updated: string
@@ -34,6 +37,7 @@ export const ROTULOS_TIPO_ALERTA: Record<TipoAlerta, string> = {
   recusa: 'Volume recusado',
   lacre_nao_conferiu: 'Lacre não conferiu',
   conferencia_diferenca: 'Conferência com diferença',
+  volume_parado: 'Volume parado além do prazo',
 }
 
 /**

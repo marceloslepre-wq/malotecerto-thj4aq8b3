@@ -19,6 +19,8 @@ import {
   RefreshCw,
   Eye,
   Calendar,
+  Clock,
+  Settings,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -141,6 +143,12 @@ export default function AlertasGestor() {
             <AlertTriangle className="w-5 h-5" />
           </div>
         )
+      case 'volume_parado':
+        return (
+          <div className="w-10 h-10 rounded-xl bg-orange-100 border border-orange-200 text-orange-800 flex items-center justify-center flex-shrink-0">
+            <Clock className="w-5 h-5" />
+          </div>
+        )
       default:
         return (
           <div className="w-10 h-10 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center flex-shrink-0">
@@ -172,6 +180,17 @@ export default function AlertasGestor() {
 
         {/* Ações do topo */}
         <div className="flex items-center gap-2 flex-wrap">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => navigate('/configuracoes')}
+            className="h-9 px-3 rounded-xl border-[#173A5F]/20 text-[#173A5F] hover:bg-black/5"
+            title="Configurar prazos de alerta de volume parado"
+          >
+            <Settings className="w-4 h-4 mr-1.5 text-[#173A5F]" />
+            <span>Prazos</span>
+          </Button>
+
           <Button
             variant="outline"
             size="sm"
@@ -230,8 +249,10 @@ export default function AlertasGestor() {
         </button>
 
         <div className="hidden sm:block p-3.5 rounded-2xl border border-black/10 bg-white/70">
-          <p className="text-xs text-[#5B6675] font-medium">Gatilhos automáticos</p>
-          <p className="text-xs text-[#173A5F] font-semibold mt-1">Recusa · Lacre · Diferença</p>
+          <p className="text-xs text-[#5B6675] font-medium">Gatilhos operacionais</p>
+          <p className="text-xs text-[#173A5F] font-semibold mt-1">
+            Parado · Recusa · Lacre · Diferença
+          </p>
         </div>
       </div>
 
@@ -339,12 +360,23 @@ export default function AlertasGestor() {
                           <div className="flex items-center gap-1.5 text-xs text-[#5B6675]">
                             <User className="w-3.5 h-3.5 text-[#173A5F]" />
                             <span>
-                              Com quem estava:{' '}
+                              {alerta.tipo === 'volume_parado'
+                                ? 'Com quem está: '
+                                : 'Com quem estava: '}
                               <strong className="text-[#173A5F]">
                                 {usuario?.name || 'Não identificado'}
                               </strong>
                             </span>
                           </div>
+
+                          {alerta.tipo === 'volume_parado' && alerta.parado_desde && (
+                            <div className="text-[11px] text-[#5B6675]">
+                              Nesta situação desde:{' '}
+                              <strong className="text-[#173A5F]">
+                                {formatarDataHora(alerta.parado_desde)}
+                              </strong>
+                            </div>
+                          )}
                         </div>
 
                         {/* Botões de Ação */}
