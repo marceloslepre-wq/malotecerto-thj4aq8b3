@@ -27,7 +27,7 @@ export function dispararAtualizacaoContadores() {
  * Hook central de contadores para o usuário logado:
  * - receberPendentes: número de entregas com situacao = "aguardando" e recebeu_por = user.id
  * - entregarProntos: número de volumes onde responsavel_atual = user.id prontos para entrega
- *   (situacao != "em_entrega" && situacao != "cancelado" && situacao != "divergencia")
+ *   (exclui estados não entregáveis: em_entrega, cancelado, divergencia, com_gestor, aberto_pelo_gestor)
  */
 export function useContadoresOperacionais(user: UserRecord | null): ContadoresOperacionais {
   const [receberPendentes, setReceberPendentes] = useState(0)
@@ -44,13 +44,14 @@ export function useContadoresOperacionais(user: UserRecord | null): ContadoresOp
     setCarregando(true)
     try {
       const [resReceber, resEntregar] = await Promise.all([
-        // Entregas aguardando a confirmação do usuário logado
+        // Entregas aguardando a confirmação do usuário logado (apenas pendências ativas)
         pb.collection('entregas').getList(1, 1, {
           filter: `recebeu_por = "${user.id}" && situacao = "aguardando"`,
         }),
-        // Volumes com o usuário logado prontos para entregar
+        // Volumes com o usuário logado prontos para entregar.
+        // Estados finais (com_gestor, aberto_pelo_gestor) e não entregáveis são excluídos.
         pb.collection('volumes').getList(1, 1, {
-          filter: `responsavel_atual = "${user.id}" && situacao != "em_entrega" && situacao != "cancelado" && situacao != "divergencia"`,
+          filter: `responsavel_atual = "${user.id}" && situacao != "em_entrega" && situacao != "cancelado" && situacao != "divergencia" && situacao != "com_gestor" && situacao != "aberto_pelo_gestor"`,
         }),
       ])
 

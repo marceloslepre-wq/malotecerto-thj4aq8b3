@@ -125,6 +125,9 @@ routerAdd('POST', '/backend/v1/entregas', (e) => {
       if (sit === 'cancelado') {
         return jsonErro(400, 'Volumes cancelados não podem ser entregues.')
       }
+      if (sit === 'com_gestor' || sit === 'aberto_pelo_gestor') {
+        return jsonErro(400, 'Volumes já recebidos pelo gestor não podem ser entregues.')
+      }
 
       volumesCarregados.push(vol)
     }

@@ -126,7 +126,11 @@ export default function EntregarVolumes() {
     () =>
       volumes.filter(
         (v) =>
-          v.situacao !== 'em_entrega' && v.situacao !== 'cancelado' && v.situacao !== 'divergencia',
+          v.situacao !== 'em_entrega' &&
+          v.situacao !== 'cancelado' &&
+          v.situacao !== 'divergencia' &&
+          v.situacao !== 'com_gestor' &&
+          v.situacao !== 'aberto_pelo_gestor',
       ),
     [volumes],
   )
