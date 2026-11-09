@@ -26,6 +26,7 @@ import { buscarNomesUsuarios } from '@/services/nomesUsuarios'
 import { buscarConteudosDosVolumes, type VolumeConteudo } from '@/services/volumeConteudo'
 import { getErrorMessage } from '@/lib/pocketbase/errors'
 import { IdentificacaoVolume } from '@/components/IdentificacaoVolume'
+import { VolumeDetalhesModal } from '@/components/VolumeDetalhesModal'
 import { usePodeVerConteudo, moedaSe } from '@/lib/privacidade'
 import type { Volume } from '@/types/database'
 
@@ -59,6 +60,8 @@ export default function MeusVolumes() {
   const [cancelando, setCancelando] = useState(false)
   const [nomesUsuarios, setNomesUsuarios] = useState<Record<string, string>>({})
   const [conteudos, setConteudos] = useState<Record<string, VolumeConteudo>>({})
+  const [volumeSelecionado, setVolumeSelecionado] = useState<Volume | null>(null)
+  const [modalDetalheAberto, setModalDetalheAberto] = useState(false)
 
   const carregar = useCallback(async () => {
     if (!user?.id) return
@@ -103,10 +106,16 @@ export default function MeusVolumes() {
     veConteudo ? (conteudos[v.id]?.valor ?? v.valor ?? 0) : 0
   const totalAtivos = ativos.reduce((s, v) => s + valorDoVolume(v), 0)
 
-  const abrirCancelar = (volume: Volume) => {
+  const abrirCancelar = (e: React.MouseEvent, volume: Volume) => {
+    e.stopPropagation()
     setVolumeParaCancelar(volume)
     setMotivo('')
     setErroMotivo('')
+  }
+
+  const abrirDetalhes = (volume: Volume) => {
+    setVolumeSelecionado(volume)
+    setModalDetalheAberto(true)
   }
 
   const confirmarCancelar = async () => {
@@ -166,7 +175,14 @@ export default function MeusVolumes() {
           {volumes.map((v) => {
             const cancelado = v.situacao === 'cancelado'
             return (
-              <li key={v.id} className={cnCard(cancelado)}>
+              <li
+                key={v.id}
+                onClick={() => abrirDetalhes(v)}
+                className={[
+                  cnCard(cancelado),
+                  'cursor-pointer hover:border-blue-400 hover:shadow-md transition-all',
+                ].join(' ')}
+              >
                 <div className="flex gap-3">
                   {/* Miniatura da foto */}
                   <div className="w-16 h-16 rounded-xl overflow-hidden bg-slate-100 shrink-0 border border-slate-200">
@@ -233,7 +249,7 @@ export default function MeusVolumes() {
                     <Button
                       type="button"
                       variant="outline"
-                      onClick={() => abrirCancelar(v)}
+                      onClick={(e) => abrirCancelar(e, v)}
                       className="mt-3 w-full h-12 rounded-xl border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 font-semibold"
                     >
                       <XCircle className="w-4 h-4 mr-2" />
@@ -245,6 +261,25 @@ export default function MeusVolumes() {
           })}
         </ul>
       )}
+
+      {/* Modal de Detalhe do Volume */}
+      <VolumeDetalhesModal
+        volume={volumeSelecionado}
+        nomeResponsavel={
+          volumeSelecionado
+            ? volumeSelecionado.expand?.responsavel_atual?.name ||
+              nomesUsuarios[volumeSelecionado.responsavel_atual]
+            : ''
+        }
+        nomeCriador={
+          volumeSelecionado
+            ? volumeSelecionado.expand?.criado_por?.name ||
+              nomesUsuarios[volumeSelecionado.criado_por]
+            : ''
+        }
+        aberto={modalDetalheAberto}
+        onOpenChange={setModalDetalheAberto}
+      />
 
       {/* Diálogo de cancelamento */}
       <Dialog

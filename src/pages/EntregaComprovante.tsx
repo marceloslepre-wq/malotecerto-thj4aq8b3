@@ -231,10 +231,11 @@ export default function EntregaComprovante() {
                           Motivo:{' '}
                           {item.motivo_recusa_opcao === 'outro' && item.motivo_recusa_texto
                             ? item.motivo_recusa_texto
-                            : ROTULOS_OPCAO_RECUSA[item.motivo_recusa_opcao || 'outro']}
-                          {item.motivo_recusa_opcao === 'outro' &&
-                            item.motivo_recusa_texto &&
-                            ' (Outro)'}
+                            : (ROTULOS_OPCAO_RECUSA[item.motivo_recusa_opcao || 'outro'] ??
+                              'Outro')}
+                          {Boolean(
+                            item.motivo_recusa_opcao === 'outro' && item.motivo_recusa_texto,
+                          ) && ' (Outro)'}
                         </p>
                       )}
                     </div>
