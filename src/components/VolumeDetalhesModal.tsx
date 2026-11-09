@@ -82,7 +82,11 @@ export function VolumeDetalhesModal({
         if (ativo) setConteudo(null)
       })
 
-    if (volume.situacao === 'conferido' || volume.situacao === 'conferido_com_diferenca') {
+    if (
+      volume.situacao === 'conferido' ||
+      volume.situacao === 'conferido_com_diferenca' ||
+      volume.situacao === 'aberto_pelo_gestor'
+    ) {
       buscarConferenciaDoVolume(volume.id)
         .then((conf) => {
           if (ativo) setConferencia(conf)
@@ -137,6 +141,7 @@ export function VolumeDetalhesModal({
     veConteudo,
     valorReal,
     resumoDocs,
+    conferencia,
   )
 
   return (
@@ -517,35 +522,62 @@ function construirLinhaDoTempo(
         status: 'erro',
       })
     } else if (acao === 'liberacao_malote') {
-      etapas.push({
-        titulo: `Aberto e liberado pelo Gestor (${nomeUser})`,
-        detalhes: h.detalhes || 'Malote liberado para novo uso e lacre rompido',
-        dataHora: dataHoraStr,
-        status: 'concluida',
-      })
+      // Se não houver conferência associada, mostramos abertura e liberação
+      // Se houver conferência, a conferência gera a etapa colorida de destaque
+      if (!conferencia) {
+        etapas.push({
+          titulo: `Aberto e liberado pelo Gestor (${nomeUser})`,
+          detalhes: h.detalhes || 'Malote liberado para novo uso e lacre rompido',
+          dataHora: dataHoraStr,
+          status: 'concluida',
+        })
+      }
     } else if (acao === 'conferido') {
       // Extrai valor contado dos detalhes ou da conferencia
       let valorX = conferencia?.valor_contado ?? valorReal ?? 0
-      const match = (h.detalhes || '').match(/R\$\s*([\d.,]+)/)
+      const match =
+        (h.detalhes || '').match(/Valor contado:\s*R\$\s*([\d.,]+)/i) ||
+        (h.detalhes || '').match(/R\$\s*([\d.,]+)/)
       const valorStr = match ? `R$ ${match[1]}` : formatarMoeda(valorX)
+
+      // Observação da conferência (do registro de conferência ou extraída do histórico)
+      const obs = conferencia?.observacao || extrairObservacaoHistorico(h.detalhes)
+      const textoDetalhe = [
+        h.detalhes || 'Valores e documentos conferidos com sucesso (100% de conformidade).',
+        obs && !h.detalhes?.includes(obs) ? `Observação: ${obs}` : '',
+      ]
+        .filter(Boolean)
+        .join(' ')
 
       etapas.push({
         titulo: `Conferido pelo gestor: ${valorStr}`,
-        detalhes:
-          h.detalhes || 'Valores e documentos conferidos com sucesso (100% de conformidade)',
+        detalhes: textoDetalhe,
         dataHora: dataHoraStr,
         status: 'concluida',
         variante: 'sucesso',
       })
     } else if (acao === 'conferido_com_diferenca') {
       let difX = conferencia?.diferenca ?? 0
-      const match = (h.detalhes || '').match(/Diferença:\s*R\$\s*([-\d.,]+)/i)
-      const difStr = match ? `R$ ${match[1]}` : formatarMoeda(difX)
+      const match = (h.detalhes || '').match(/Diferença:\s*([+-]?R\$\s*[-\d.,]+|[-\d.,]+)/i)
+      let difStr = formatarMoeda(difX)
+      if (match) {
+        const raw = match[1].trim()
+        difStr =
+          raw.startsWith('R$') || raw.startsWith('-R$') || raw.startsWith('+R$') ? raw : `R$ ${raw}`
+      }
+
+      // Observação da conferência (obrigatória em diferenças)
+      const obs = conferencia?.observacao || extrairObservacaoHistorico(h.detalhes)
+      const textoDetalhe = [
+        h.detalhes || 'Conferência final concluída com divergência registrada.',
+        obs && !h.detalhes?.includes(obs) ? `Observação: ${obs}` : '',
+      ]
+        .filter(Boolean)
+        .join(' ')
 
       etapas.push({
         titulo: `Conferido com diferença de ${difStr}`,
-        detalhes:
-          h.detalhes || 'Conferência final concluída com divergência registrada no histórico',
+        detalhes: textoDetalhe,
         dataHora: dataHoraStr,
         status: 'concluida',
         variante: 'perigo',
@@ -607,33 +639,61 @@ function construirLinhaDoTempo(
   if (!jaTemEtapaConferido) {
     if (situacao === 'conferido') {
       const vX = conferencia?.valor_contado ?? valorReal ?? 0
+      const detalhesEtapa = [
+        'Conferência final concluída com 100% de conformidade.',
+        conferencia?.observacao ? `Observação: ${conferencia.observacao}` : '',
+      ]
+        .filter(Boolean)
+        .join(' ')
+
       etapas.push({
         titulo: `Conferido pelo gestor: ${formatarMoeda(vX)}`,
-        detalhes: 'Conferência final concluída com 100% de conformidade',
+        detalhes: detalhesEtapa,
         status: 'concluida',
         variante: 'sucesso',
       })
     } else if (situacao === 'conferido_com_diferenca') {
       const dX = conferencia?.diferenca ?? 0
+      const detalhesEtapa = [
+        'Conferência final concluída com divergência registrada.',
+        conferencia?.observacao ? `Observação: ${conferencia.observacao}` : '',
+      ]
+        .filter(Boolean)
+        .join(' ')
+
       etapas.push({
         titulo: `Conferido com diferença de ${formatarMoeda(dX)}`,
-        detalhes: 'Conferência final concluída com divergência registrada no histórico',
+        detalhes: detalhesEtapa,
         status: 'concluida',
         variante: 'perigo',
       })
     } else if (situacao === 'aberto_pelo_gestor') {
       if (conferencia) {
         if (conferencia.resultado === 'conferido') {
+          const detalhesEtapa = [
+            'Malote conferido e liberado com 100% de conformidade.',
+            conferencia.observacao ? `Observação: ${conferencia.observacao}` : '',
+          ]
+            .filter(Boolean)
+            .join(' ')
+
           etapas.push({
             titulo: `Conferido pelo gestor: ${formatarMoeda(conferencia.valor_contado)}`,
-            detalhes: 'Malote conferido e liberado com 100% de conformidade',
+            detalhes: detalhesEtapa,
             status: 'concluida',
             variante: 'sucesso',
           })
         } else {
+          const detalhesEtapa = [
+            'Malote conferido com divergência e liberado pelo gestor.',
+            conferencia.observacao ? `Observação: ${conferencia.observacao}` : '',
+          ]
+            .filter(Boolean)
+            .join(' ')
+
           etapas.push({
             titulo: `Conferido com diferença de ${formatarMoeda(conferencia.diferenca)}`,
-            detalhes: 'Malote conferido com divergência e liberado pelo gestor',
+            detalhes: detalhesEtapa,
             status: 'concluida',
             variante: 'perigo',
           })
@@ -673,6 +733,12 @@ function construirLinhaDoTempo(
   }
 
   return etapas
+}
+
+function extrairObservacaoHistorico(detalhes?: string): string {
+  if (!detalhes) return ''
+  const match = detalhes.match(/Obs:\s*(.+)$/i)
+  return match ? match[1].trim() : ''
 }
 
 function cnBadge(situacao?: string): string {
