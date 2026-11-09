@@ -27,6 +27,7 @@ import {
 import { getErrorMessage } from '@/lib/pocketbase/errors'
 import { IdentificacaoVolume } from '@/components/IdentificacaoVolume'
 import { buscarNomesUsuarios } from '@/services/nomesUsuarios'
+import { usePodeVerConteudo, moedaSe } from '@/lib/privacidade'
 import type { Volume } from '@/types/database'
 import type { Entrega, EntregaVolume } from '@/types/entregas'
 
@@ -40,6 +41,7 @@ const PROXIMO_PAPEL: Record<string, string> = {
 export default function EntregarVolumes() {
   const { user } = useAuth()
   const { toast } = useToast()
+  const veConteudo = usePodeVerConteudo()
 
   const [carregando, setCarregando] = useState(true)
   const [volumes, setVolumes] = useState<Volume[]>([])
@@ -275,14 +277,15 @@ export default function EntregarVolumes() {
                         <li key={v.id} className="flex items-center justify-between gap-2">
                           <IdentificacaoVolume volume={v} className="text-[#1C2430]" />
                           <span className="font-semibold text-[#1C2430]">
-                            {formatarMoeda(v.valor || 0)}
+                            {moedaSe(veConteudo, v.valor)}
                           </span>
                         </li>
                       ))}
                     </ul>
                     <div className="flex items-center justify-between pt-1">
                       <p className="text-sm font-bold text-amber-900">
-                        {volumesDaEntrega.length} volume(s) · {formatarMoeda(total)}
+                        {volumesDaEntrega.length} volume(s)
+                        {veConteudo ? ` · ${formatarMoeda(total)}` : ''}
                       </p>
                       <Button
                         type="button"
@@ -341,10 +344,15 @@ export default function EntregarVolumes() {
                           <div className="min-w-0 flex-1 text-left">
                             <IdentificacaoVolume volume={v} className="text-sm" />
                             <p className="text-xs text-[#5B6675] mt-0.5">
-                              {v.tipo === 'envelope_banco'
-                                ? 'Envelope do banco'
-                                : 'Malote com lacre'}{' '}
-                              · {formatarMoeda(v.valor || 0)}
+                              {veConteudo
+                                ? `${
+                                    v.tipo === 'envelope_banco'
+                                      ? 'Envelope do banco'
+                                      : 'Malote com lacre'
+                                  } · ${formatarMoeda(v.valor || 0)}`
+                                : v.tipo === 'envelope_banco'
+                                  ? 'Envelope do banco'
+                                  : 'Malote com lacre'}
                             </p>
                           </div>
                         </div>
@@ -360,7 +368,7 @@ export default function EntregarVolumes() {
                   <Package className="w-4 h-4" />
                   {selecionados.size} volume(s) selecionado(s)
                 </div>
-                <div className="text-lg font-bold">{formatarMoeda(totalSelecionado)}</div>
+                <div className="text-lg font-bold">{moedaSe(veConteudo, totalSelecionado)}</div>
               </div>
 
               {/* Destinatário: próximo papel do caminho */}
@@ -422,8 +430,8 @@ export default function EntregarVolumes() {
           <DialogHeader>
             <DialogTitle className="text-[#173A5F]">Confirme com seu PIN</DialogTitle>
             <DialogDescription>
-              {selecionados.size} volume(s) · {formatarMoeda(totalSelecionado)} · para{' '}
-              {nomeDestinatario}
+              {selecionados.size} volume(s)
+              {veConteudo ? ` · ${formatarMoeda(totalSelecionado)}` : ''} · para {nomeDestinatario}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-1.5">

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAuth } from '@/context/AuthContext'
+import { usePodeVerConteudo } from '@/lib/privacidade'
 import { PackageCheck, Loader2, CheckSquare, Square, Ban, ShieldCheck, Clock } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -42,6 +43,7 @@ interface MarcaItem {
 const marcaVazia: MarcaItem = { resultado: '', lacre: '', motivoOpcao: '', motivoTexto: '' }
 
 export default function ReceberVolumes() {
+  const veConteudo = usePodeVerConteudo()
   const { user } = useAuth()
   const { toast } = useToast()
 
@@ -332,7 +334,8 @@ export default function ReceberVolumes() {
                         · {formatarDataHora(entrega.enviado_em)}
                       </p>
                       <p className="text-xs text-amber-800">
-                        {itens.length} volume(s) · {formatarMoeda(total)} · destino{' '}
+                        {itens.length} volume(s)
+                        {veConteudo ? ` · ${formatarMoeda(total)}` : ''} · destino{' '}
                         {rotuloPapel(entrega.papel_destino)}
                       </p>
                     </div>
@@ -373,8 +376,8 @@ export default function ReceberVolumes() {
                             <div className="min-w-0 flex-1">
                               <IdentificacaoVolume volume={v} className="text-sm" />
                               <p className="text-xs text-[#5B6675] mt-0.5">
-                                {isMalote ? 'Malote com lacre' : 'Envelope do banco'} ·{' '}
-                                {formatarMoeda(v.valor || 0)}
+                                {isMalote ? 'Malote com lacre' : 'Envelope do banco'}
+                                {veConteudo ? ` · ${formatarMoeda(v.valor || 0)}` : ''}
                               </p>
                             </div>
                           </div>

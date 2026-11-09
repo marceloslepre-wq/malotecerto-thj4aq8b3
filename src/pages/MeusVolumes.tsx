@@ -25,6 +25,7 @@ import { listarMeusVolumes, cancelarVolume } from '@/services/volumes'
 import { buscarNomesUsuarios } from '@/services/nomesUsuarios'
 import { getErrorMessage } from '@/lib/pocketbase/errors'
 import { IdentificacaoVolume } from '@/components/IdentificacaoVolume'
+import { usePodeVerConteudo, moedaSe } from '@/lib/privacidade'
 import type { Volume } from '@/types/database'
 
 export function urlFotoVolume(volume: Volume, thumb = ''): string {
@@ -47,6 +48,7 @@ export function urlFotoVolume(volume: Volume, thumb = ''): string {
 export default function MeusVolumes() {
   const { user } = useAuth()
   const { toast } = useToast()
+  const veConteudo = usePodeVerConteudo()
 
   const [volumes, setVolumes] = useState<Volume[]>([])
   const [carregando, setCarregando] = useState(true)
@@ -136,7 +138,7 @@ export default function MeusVolumes() {
           <Package className="w-4 h-4" />
           {ativos.length} volume(s) sob sua custódia
         </div>
-        <div className="text-lg font-bold">{formatarMoeda(totalAtivos)}</div>
+        <div className="text-lg font-bold">{moedaSe(veConteudo, totalAtivos)}</div>
       </div>
 
       {carregando ? (
@@ -182,7 +184,7 @@ export default function MeusVolumes() {
                       {formatarData(v.expand?.fechamento?.data_movimento || v.created)}
                     </p>
                     <p className="text-base font-bold text-[#173A5F] mt-1">
-                      {formatarMoeda(v.valor || 0)}
+                      {moedaSe(veConteudo, v.valor)}
                     </p>
                     <p className="text-[11px] text-[#5B6675] mt-0.5">
                       Cadastrado por{' '}
@@ -243,9 +245,9 @@ export default function MeusVolumes() {
             <DialogDescription>
               {volumeParaCancelar && (
                 <>
-                  <IdentificacaoVolume texto volume={volumeParaCancelar} /> —{' '}
-                  {formatarMoeda(volumeParaCancelar.valor || 0)}. O volume permanece no histórico e
-                  o malote (se houver) volta a ficar Disponível.
+                  <IdentificacaoVolume texto volume={volumeParaCancelar} />
+                  {veConteudo ? ` — ${formatarMoeda(volumeParaCancelar.valor || 0)}.` : '.'} O
+                  volume permanece no histórico e o malote (se houver) volta a ficar Disponível.
                 </>
               )}
             </DialogDescription>

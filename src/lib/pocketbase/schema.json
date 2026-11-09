@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-09T13:05:40.520Z",
+  "generatedAt": "2026-11-09T13:26:35.645Z",
   "collections": [
     {
       "name": "users",
@@ -725,8 +725,8 @@
       "name": "volume_conteudo",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.role = \"gestor\" || volume.criado_por = @request.auth.id",
-        "view": "@request.auth.role = \"gestor\" || volume.criado_por = @request.auth.id",
+        "list": "@request.auth.id != \"\" && (@request.auth.role = \"gestor\" || volume.criado_por = @request.auth.id)",
+        "view": "@request.auth.id != \"\" && (@request.auth.role = \"gestor\" || volume.criado_por = @request.auth.id)",
         "create": null,
         "update": null,
         "delete": null

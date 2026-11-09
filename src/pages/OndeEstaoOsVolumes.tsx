@@ -33,8 +33,10 @@ import {
   rotuloSituacaoVolume,
 } from '@/lib/formatters'
 import type { Volume, UserRecord } from '@/types/database'
+import { usePodeVerConteudo, moedaSe } from '@/lib/privacidade'
 
 export default function OndeEstaoOsVolumes() {
+  const veConteudo = usePodeVerConteudo()
   const [volumes, setVolumes] = useState<Volume[]>([])
   const [usuarios, setUsuarios] = useState<UserRecord[]>([])
   const [nomesUsuarios, setNomesUsuarios] = useState<Record<string, string>>({})
@@ -179,7 +181,7 @@ export default function OndeEstaoOsVolumes() {
           <span className="text-xs font-semibold text-[#5B6675] block">Na loja</span>
           <div className="text-2xl font-bold text-[#173A5F]">{contadores.naLoja.qtd}</div>
           <p className="text-xs font-medium text-emerald-700">
-            {formatarMoeda(contadores.naLoja.total)}
+            {moedaSe(veConteudo, contadores.naLoja.total)}
           </p>
         </div>
 
@@ -188,7 +190,7 @@ export default function OndeEstaoOsVolumes() {
           <span className="text-xs font-semibold text-[#5B6675] block">Com o motorista</span>
           <div className="text-2xl font-bold text-[#173A5F]">{contadores.comMotorista.qtd}</div>
           <p className="text-xs font-medium text-blue-700">
-            {formatarMoeda(contadores.comMotorista.total)}
+            {moedaSe(veConteudo, contadores.comMotorista.total)}
           </p>
         </div>
 
@@ -197,7 +199,7 @@ export default function OndeEstaoOsVolumes() {
           <span className="text-xs font-semibold text-[#5B6675] block">No cofre do galpão</span>
           <div className="text-2xl font-bold text-[#173A5F]">{contadores.noCofre.qtd}</div>
           <p className="text-xs font-medium text-indigo-700">
-            {formatarMoeda(contadores.noCofre.total)}
+            {moedaSe(veConteudo, contadores.noCofre.total)}
           </p>
         </div>
 
@@ -206,7 +208,7 @@ export default function OndeEstaoOsVolumes() {
           <span className="text-xs font-semibold text-[#5B6675] block">Com o gestor</span>
           <div className="text-2xl font-bold text-[#173A5F]">{contadores.comGestor.qtd}</div>
           <p className="text-xs font-medium text-purple-700">
-            {formatarMoeda(contadores.comGestor.total)}
+            {moedaSe(veConteudo, contadores.comGestor.total)}
           </p>
         </div>
 
@@ -244,7 +246,7 @@ export default function OndeEstaoOsVolumes() {
               contadores.divergencia.qtd > 0 ? 'text-red-700' : 'text-slate-600',
             ].join(' ')}
           >
-            {formatarMoeda(contadores.divergencia.total)}
+            {moedaSe(veConteudo, contadores.divergencia.total)}
           </p>
         </div>
       </div>
@@ -276,7 +278,7 @@ export default function OndeEstaoOsVolumes() {
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-bold text-[#173A5F]">
-                    {formatarMoeda(vol.valor || 0)}
+                    {moedaSe(veConteudo, vol.valor)}
                   </span>
                   <ChevronRight className="w-4 h-4 text-slate-400" />
                 </div>
@@ -404,8 +406,11 @@ export default function OndeEstaoOsVolumes() {
             Exibindo <strong>{volumesFiltrados.length}</strong> volume(s)
           </span>
           <span className="font-semibold text-[#173A5F]">
-            Total:{' '}
-            {formatarMoeda(volumesFiltrados.reduce((acc, curr) => acc + (curr.valor || 0), 0))}
+            {veConteudo
+              ? `Total: ${formatarMoeda(
+                  volumesFiltrados.reduce((acc, curr) => acc + (curr.valor || 0), 0),
+                )}`
+              : ''}
           </span>
         </div>
 
@@ -478,7 +483,7 @@ export default function OndeEstaoOsVolumes() {
 
                       <div className="flex items-baseline justify-between mt-1.5">
                         <span className="text-base font-bold text-[#173A5F]">
-                          {formatarMoeda(v.valor || 0)}
+                          {moedaSe(veConteudo, v.valor)}
                         </span>
                         <div className="flex items-center gap-1 text-xs text-[#5B6675]">
                           <User className="w-3.5 h-3.5 text-slate-400" />

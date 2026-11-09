@@ -12,9 +12,11 @@ import type { Entrega, EntregaVolume } from '@/types/entregas'
 import type { Volume } from '@/types/database'
 import { getErrorMessage } from '@/lib/pocketbase/errors'
 import { IdentificacaoVolume } from '@/components/IdentificacaoVolume'
+import { usePodeVerConteudo } from '@/lib/privacidade'
 
 /** Comprovante completo da entrega — leitura e impressão. */
 export default function EntregaComprovante() {
+  const veConteudo = usePodeVerConteudo()
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const [entrega, setEntrega] = useState<Entrega | null>(null)
@@ -182,7 +184,7 @@ export default function EntregaComprovante() {
                         <IdentificacaoVolume volume={v ?? { tipo: '' }} className="text-sm" />
                       </p>
                       <p className="text-xs text-[#5B6675] mt-0.5">
-                        {v?.valor != null ? formatarMoeda(Number(v.valor)) : ''}
+                        {veConteudo && v?.valor != null ? formatarMoeda(Number(v.valor)) : ''}
                       </p>
                       <p
                         className={[
@@ -227,7 +229,9 @@ export default function EntregaComprovante() {
                 {recusados.length > 0 ? ` · ${recusados.length} recusado(s)` : ''}
               </span>
             </p>
-            <p className="text-lg font-bold text-emerald-700">{formatarMoeda(totalRecebido)}</p>
+            <p className="text-lg font-bold text-emerald-700">
+              {veConteudo ? formatarMoeda(totalRecebido) : ''}
+            </p>
           </div>
         </div>
       </div>

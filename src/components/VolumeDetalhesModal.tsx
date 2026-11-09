@@ -23,6 +23,7 @@ import {
   rotuloSituacaoVolume,
 } from '@/lib/formatters'
 import { buscarHistoricoDoVolume, RegistroHistorico, rotuloAcao } from '@/services/historico'
+import { usePodeVerConteudo } from '@/lib/privacidade'
 import type { Volume } from '@/types/database'
 
 interface VolumeDetalhesModalProps {
@@ -40,6 +41,7 @@ export function VolumeDetalhesModal({
   aberto,
   onOpenChange,
 }: VolumeDetalhesModalProps) {
+  const veConteudo = usePodeVerConteudo()
   const [historico, setHistorico] = useState<RegistroHistorico[]>([])
   const [carregandoHist, setCarregandoHist] = useState(false)
 
@@ -82,7 +84,13 @@ export function VolumeDetalhesModal({
   // Etapa 1: Cadastro na loja
   // Etapas intermediárias: registros do histórico
   // Se não houver histórico detalhado, montamos etapas com base no estado do volume
-  const etapasTimeline = construirLinhaDoTempo(volume, historico, nomeCriador, nomeResponsavel)
+  const etapasTimeline = construirLinhaDoTempo(
+    volume,
+    historico,
+    nomeCriador,
+    nomeResponsavel,
+    veConteudo,
+  )
 
   return (
     <Dialog open={aberto} onOpenChange={onOpenChange}>
@@ -122,14 +130,16 @@ export function VolumeDetalhesModal({
             <p className="text-xs text-[#5B6675]">
               {ehMalote ? 'Malote com lacre' : 'Envelope do banco'}
             </p>
-            <p className="text-lg font-bold text-[#173A5F]">{formatarMoeda(volume.valor || 0)}</p>
+            {veConteudo && (
+              <p className="text-lg font-bold text-[#173A5F]">{formatarMoeda(volume.valor || 0)}</p>
+            )}
             {ehMalote && volume.lacre && (
               <p className="text-xs text-[#5B6675] flex items-center gap-1">
                 <Lock className="w-3.5 h-3.5 text-slate-400" />
                 Lacre: <span className="font-mono font-semibold">{volume.lacre}</span>
               </p>
             )}
-            {volume.documentos && (
+            {veConteudo && volume.documentos && (
               <p className="text-xs text-[#5B6675] flex items-center gap-1">
                 <FileText className="w-3.5 h-3.5 text-slate-400" />
                 {volume.documentos}
@@ -318,6 +328,7 @@ function construirLinhaDoTempo(
   historico: RegistroHistorico[],
   nomeCriador?: string,
   nomeResponsavel?: string,
+  veConteudo?: boolean,
 ): EtapaRastreio[] {
   const etapas: EtapaRastreio[] = []
 
@@ -326,7 +337,10 @@ function construirLinhaDoTempo(
   const criador = nomeCriador || volume.expand?.criado_por?.name || 'Caixa'
   etapas.push({
     titulo: `Cadastrado na loja ${lojaNome} por ${criador}`,
-    detalhes: `Volume ${volume.tipo === 'envelope_banco' ? 'Envelope' : 'Malote'} no valor de ${formatarMoeda(volume.valor || 0)}`,
+    detalhes:
+      veConteudo === false
+        ? `Volume ${volume.tipo === 'envelope_banco' ? 'Envelope' : 'Malote'}`
+        : `Volume ${volume.tipo === 'envelope_banco' ? 'Envelope' : 'Malote'} no valor de ${formatarMoeda(volume.valor || 0)}`,
     dataHora: formatarDataHora(volume.created),
     status: volume.situacao === 'na_loja' ? 'atual' : 'concluida',
   })
