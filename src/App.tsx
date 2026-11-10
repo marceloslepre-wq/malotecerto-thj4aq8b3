@@ -32,6 +32,7 @@ import EntregaComprovante from './pages/EntregaComprovante'
 import AlertasGestor from './pages/AlertasGestor'
 import ConfigPrazosGestor from './pages/ConfigPrazosGestor'
 import Relatorios from './pages/Relatorios'
+import Empresas from './pages/Empresas'
 import NotFound from './pages/NotFound'
 
 const App = () => (
@@ -149,6 +150,14 @@ const App = () => (
               element={
                 <ProtectedRoute permitirApenasGestor>
                   <HistoricoGestor />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/empresas"
+              element={
+                <ProtectedRoute permitirApenasGestorEmpresaMae>
+                  <Empresas />
                 </ProtectedRoute>
               }
             />

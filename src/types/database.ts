@@ -6,6 +6,7 @@ export interface Empresa {
   endereco?: string
   telefone?: string
   email?: string
+  ativo: boolean
   created: string
   updated: string
 }

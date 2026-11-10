@@ -5,9 +5,17 @@ interface ProtectedRouteProps {
   children: React.ReactNode
   /** Quando true, permite acesso apenas ao papel gestor (antigo dono). */
   permitirApenasGestor?: boolean
+  /** Quando true, permite acesso apenas ao gestor da empresa-mãe (v8dzdhw7smiou73). */
+  permitirApenasGestorEmpresaMae?: boolean
 }
 
-export function ProtectedRoute({ children, permitirApenasGestor = false }: ProtectedRouteProps) {
+const ID_EMPRESA_MAE = 'v8dzdhw7smiou73'
+
+export function ProtectedRoute({
+  children,
+  permitirApenasGestor = false,
+  permitirApenasGestorEmpresaMae = false,
+}: ProtectedRouteProps) {
   const { user, isLoading } = useAuth()
 
   if (isLoading) {
@@ -19,6 +27,12 @@ export function ProtectedRoute({ children, permitirApenasGestor = false }: Prote
   }
 
   if (!user) return <Navigate to="/login" replace />
+
+  if (permitirApenasGestorEmpresaMae) {
+    if (user.role !== 'gestor' || user.cliente_id !== ID_EMPRESA_MAE) {
+      return <Navigate to="/inicio" replace />
+    }
+  }
 
   if (permitirApenasGestor && user.role !== 'gestor') {
     return <Navigate to="/inicio" replace />

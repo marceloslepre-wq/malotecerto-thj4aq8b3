@@ -18,7 +18,9 @@ import {
   Bell,
   Settings,
   BarChart3,
+  Building,
 } from 'lucide-react'
+import { ID_EMPRESA_MAE } from '@/services/empresas'
 import { cn } from '@/lib/utils'
 import { rotuloPapel } from '@/lib/formatters'
 import { Button } from '@/components/ui/button'
@@ -50,6 +52,7 @@ export default function Layout() {
   }
 
   const isGestor = user.role === 'gestor'
+  const isGestorEmpresaMae = isGestor && user.cliente_id === ID_EMPRESA_MAE
   const isCaixa = user.role === 'caixa'
   const podeEntregar = ['caixa', 'motorista', 'financeiro'].includes(user.role)
   const podeReceber = ['motorista', 'financeiro', 'gestor', 'caixa'].includes(user.role)
@@ -66,6 +69,7 @@ export default function Layout() {
         { path: '/relatorios', label: 'Relatórios', icon: BarChart3 },
         { path: '/receber', label: 'Receber', icon: PackageCheck, badge: receberPendentes },
         { path: '/meus-volumes', label: 'Meus volumes', icon: Package },
+        ...(isGestorEmpresaMae ? [{ path: '/empresas', label: 'Empresas', icon: Building }] : []),
         { path: '/lojas', label: 'Lojas', icon: Store },
         { path: '/usuarios', label: 'Usuários', icon: Users },
         { path: '/configuracoes', label: 'Configurações', icon: Settings },
@@ -161,7 +165,7 @@ export default function Layout() {
             <span className="text-xs font-medium">Sair do sistema</span>
           </Button>
           {/* Versão atual da aplicação */}
-          <div className="mt-2 text-center text-[10px] text-white/40 font-mono">v0.0.45</div>
+          <div className="mt-2 text-center text-[10px] text-white/40 font-mono">v0.0.48</div>
         </div>
       </aside>
 
@@ -269,7 +273,7 @@ export default function Layout() {
             <Outlet />
           </ErrorBoundary>
           <footer className="mt-8 text-center text-[11px] text-[#5B6675]/80 font-mono">
-            Controle de Envelopes v0.0.45
+            Controle de Envelopes v0.0.48
           </footer>
         </main>
 
@@ -280,6 +284,9 @@ export default function Layout() {
                 { path: '/inicio', label: 'Início', icon: Home },
                 { path: '/alertas', label: 'Alertas', icon: Bell, badge: alertasNaoLidos },
                 { path: '/onde-estao-os-volumes', label: 'Volumes', icon: ShieldCheck },
+                ...(isGestorEmpresaMae
+                  ? [{ path: '/empresas', label: 'Empresas', icon: Building }]
+                  : []),
                 { path: '/configuracoes', label: 'Ajustes', icon: Settings },
                 { path: '/perfil', label: 'Perfil', icon: User },
               ]
