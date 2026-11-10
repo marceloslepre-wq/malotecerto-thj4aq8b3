@@ -11,6 +11,39 @@ export interface Empresa {
   updated: string
 }
 
+export interface Plano {
+  id: string
+  nome: string
+  descricao?: string
+  valor_mensal?: number
+  limite_usuarios?: number
+  limite_lojas?: number
+  ativo: boolean
+  exclusivo_master: boolean
+  cliente_id?: string
+  created: string
+  updated: string
+}
+
+export type StatusLicenca = 'ativa' | 'expirada' | 'cancelada' | 'teste'
+
+export interface Licenca {
+  id: string
+  empresa: string
+  plano: string
+  data_inicio?: string
+  data_fim?: string
+  status?: StatusLicenca
+  ativo: boolean
+  cliente_id?: string
+  expand?: {
+    empresa?: Empresa
+    plano?: Plano
+  }
+  created: string
+  updated: string
+}
+
 export interface Loja {
   id: string
   nome: string
@@ -26,7 +59,7 @@ export interface UserRecord {
   username?: string
   name: string
   avatar?: string
-  role: 'caixa' | 'motorista' | 'financeiro' | 'gestor'
+  role: 'caixa' | 'motorista' | 'financeiro' | 'gestor' | 'master'
   loja?: string
   cliente_id?: string
   expand?: {

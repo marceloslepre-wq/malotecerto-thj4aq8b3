@@ -289,9 +289,7 @@ export default function Empresas() {
                           )}
                         </div>
                         {nomeSecundario && (
-                          <p className="text-xs text-[#5B6675] mt-0.5 truncate">
-                            {nomeSecundario}
-                          </p>
+                          <p className="text-xs text-[#5B6675] mt-0.5 truncate">{nomeSecundario}</p>
                         )}
                         <p className="text-[11px] text-[#5B6675]/80 mt-1">
                           Cadastrada em {formatarData(empresa.created)}
@@ -455,10 +453,7 @@ export default function Empresas() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <Label
-                  htmlFor="cnpj"
-                  className="text-sm font-semibold text-[#1C2430] mb-1.5 block"
-                >
+                <Label htmlFor="cnpj" className="text-sm font-semibold text-[#1C2430] mb-1.5 block">
                   CNPJ (opcional)
                 </Label>
                 <Input
@@ -492,10 +487,7 @@ export default function Empresas() {
             </div>
 
             <div>
-              <Label
-                htmlFor="email"
-                className="text-sm font-semibold text-[#1C2430] mb-1.5 block"
-              >
+              <Label htmlFor="email" className="text-sm font-semibold text-[#1C2430] mb-1.5 block">
                 E-mail (opcional)
               </Label>
               <Input

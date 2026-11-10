@@ -1,14 +1,14 @@
 {
-  "generatedAt": "2026-11-10T21:40:40.921Z",
+  "generatedAt": "2026-11-10T22:01:39.289Z",
   "collections": [
     {
       "name": "users",
       "type": "auth",
       "apiRules": {
-        "list": "@request.auth.id != \"\" && cliente_id = @request.auth.cliente_id && (@request.auth.role = \"gestor\" || id = @request.auth.id)",
-        "view": "@request.auth.id != \"\" && cliente_id = @request.auth.cliente_id && (@request.auth.role = \"gestor\" || id = @request.auth.id)",
+        "list": "@request.auth.id != \"\" && (@request.auth.role = \"master\" || (cliente_id = @request.auth.cliente_id && (@request.auth.role = \"gestor\" || id = @request.auth.id)))",
+        "view": "@request.auth.id != \"\" && (@request.auth.role = \"master\" || (cliente_id = @request.auth.cliente_id && (@request.auth.role = \"gestor\" || id = @request.auth.id)))",
         "create": "@request.auth.role = \"gestor\"",
-        "update": "(@request.auth.role = \"gestor\" || id = @request.auth.id) && cliente_id = @request.auth.cliente_id && (@request.auth.role = \"gestor\" || (@request.body.role:changed = false && @request.body.ativo:changed = false && @request.body.loja:changed = false))",
+        "update": "(@request.auth.role = \"master\" && id = @request.auth.id) || ((@request.auth.role = \"gestor\" || id = @request.auth.id) && cliente_id = @request.auth.cliente_id && (@request.auth.role = \"gestor\" || (@request.body.role:changed = false && @request.body.ativo:changed = false && @request.body.loja:changed = false)))",
         "delete": null
       },
       "fields": [
@@ -43,7 +43,7 @@
           "type": "select",
           "required": true,
           "system": false,
-          "selectValues": ["caixa", "motorista", "financeiro", "gestor"]
+          "selectValues": ["caixa", "motorista", "financeiro", "gestor", "master"]
         },
         {
           "name": "pin",
@@ -1102,10 +1102,10 @@
       "name": "empresa",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != \"\" && (@request.auth.cliente_id = \"v8dzdhw7smiou73\" || id = @request.auth.cliente_id)",
-        "view": "@request.auth.id != \"\" && (@request.auth.cliente_id = \"v8dzdhw7smiou73\" || id = @request.auth.cliente_id)",
-        "create": "@request.auth.role = \"gestor\" && @request.auth.cliente_id = \"v8dzdhw7smiou73\"",
-        "update": "@request.auth.role = \"gestor\" && @request.auth.cliente_id = \"v8dzdhw7smiou73\"",
+        "list": "@request.auth.id != \"\" && (@request.auth.role = \"master\" || @request.auth.cliente_id = \"v8dzdhw7smiou73\" || id = @request.auth.cliente_id)",
+        "view": "@request.auth.id != \"\" && (@request.auth.role = \"master\" || @request.auth.cliente_id = \"v8dzdhw7smiou73\" || id = @request.auth.cliente_id)",
+        "create": "@request.auth.role = \"master\" || (@request.auth.role = \"gestor\" && @request.auth.cliente_id = \"v8dzdhw7smiou73\")",
+        "update": "@request.auth.role = \"master\" || (@request.auth.role = \"gestor\" && @request.auth.cliente_id = \"v8dzdhw7smiou73\")",
         "delete": null
       },
       "fields": [
@@ -1169,6 +1169,161 @@
       "indexes": [
         "CREATE INDEX idx_empresa_razao ON empresa (razao_social)",
         "CREATE INDEX idx_empresa_cnpj ON empresa (cnpj)"
+      ]
+    },
+    {
+      "name": "plano",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\" && @request.auth.role = \"master\"",
+        "view": "@request.auth.id != \"\" && @request.auth.role = \"master\"",
+        "create": "@request.auth.role = \"master\"",
+        "update": "@request.auth.role = \"master\"",
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "nome",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "descricao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "valor_mensal",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "limite_usuarios",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "limite_lojas",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ativo",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "exclusivo_master",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cliente_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "empresa"
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_plano_nome ON plano (nome)"]
+    },
+    {
+      "name": "licenca",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\" && @request.auth.role = \"master\"",
+        "view": "@request.auth.id != \"\" && @request.auth.role = \"master\"",
+        "create": "@request.auth.role = \"master\"",
+        "update": "@request.auth.role = \"master\"",
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "empresa",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "empresa"
+        },
+        {
+          "name": "plano",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "plano"
+        },
+        {
+          "name": "data_inicio",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "data_fim",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["ativa", "expirada", "cancelada", "teste"]
+        },
+        {
+          "name": "ativo",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cliente_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "empresa"
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_licenca_empresa ON licenca (empresa)",
+        "CREATE INDEX idx_licenca_plano ON licenca (plano)",
+        "CREATE INDEX idx_licenca_status ON licenca (status)"
       ]
     }
   ]

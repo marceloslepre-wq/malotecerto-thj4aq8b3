@@ -8,7 +8,7 @@ interface AuthContextType {
   token: string | null
   isLoading: boolean
   isAuthenticated: boolean
-  login: (identity: string, password: string) => Promise<void>
+  login: (identity: string, password: string) => Promise<UserRecord | null>
   logout: () => void
   refreshUser: () => Promise<void>
 }
@@ -74,8 +74,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         throw new Error('Usuário inativo. Fale com o Gestor.')
       }
 
-      setUser(authData.record as unknown as UserRecord)
+      const u = authData.record as unknown as UserRecord
+      setUser(u)
       setToken(authData.token)
+      return u
     } catch (err: unknown) {
       const msg = getErrorMessage(err)
       throw new Error(msg || 'Falha ao autenticar.')

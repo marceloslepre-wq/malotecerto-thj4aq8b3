@@ -130,7 +130,16 @@ export default function Usuarios() {
     setNome(u.name || '')
     setLogin(u.username || u.email || '')
     setSenha('') // Deixa vazio na edição (opcional)
-    setPapel(u.role)
+    if (
+      u.role === 'caixa' ||
+      u.role === 'motorista' ||
+      u.role === 'financeiro' ||
+      u.role === 'gestor'
+    ) {
+      setPapel(u.role)
+    } else {
+      setPapel('gestor')
+    }
     setLojaId(u.loja || '')
     setPin(u.pin || '')
     setFieldErrors({})

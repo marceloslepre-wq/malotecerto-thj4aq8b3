@@ -165,7 +165,7 @@ export default function Layout() {
             <span className="text-xs font-medium">Sair do sistema</span>
           </Button>
           {/* Versão atual da aplicação */}
-          <div className="mt-2 text-center text-[10px] text-white/40 font-mono">v0.0.48</div>
+          <div className="mt-2 text-center text-[10px] text-white/40 font-mono">v0.0.49</div>
         </div>
       </aside>
 
@@ -273,7 +273,7 @@ export default function Layout() {
             <Outlet />
           </ErrorBoundary>
           <footer className="mt-8 text-center text-[11px] text-[#5B6675]/80 font-mono">
-            Controle de Envelopes v0.0.48
+            Controle de Envelopes v0.0.49
           </footer>
         </main>
 

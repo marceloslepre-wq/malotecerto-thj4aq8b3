@@ -59,6 +59,7 @@ export function formatarMoeda(valor: number | string | null | undefined): string
  * Rótulos legíveis para os papéis de usuário
  */
 export const PAPEIS_USUARIO = {
+  master: 'Master (SaaS)',
   gestor: 'Gestor',
   caixa: 'Caixa',
   motorista: 'Motorista',

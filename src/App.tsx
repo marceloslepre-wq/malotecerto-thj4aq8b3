@@ -33,6 +33,7 @@ import AlertasGestor from './pages/AlertasGestor'
 import ConfigPrazosGestor from './pages/ConfigPrazosGestor'
 import Relatorios from './pages/Relatorios'
 import Empresas from './pages/Empresas'
+import MasterPainel from './pages/MasterPainel'
 import NotFound from './pages/NotFound'
 
 const App = () => (
@@ -58,6 +59,16 @@ const App = () => (
           <Route path="/redefinir-senha" element={<RedefinirSenha />} />
           <Route path="/verificar-email" element={<VerificarEmail />} />
           <Route path="/confirmar-troca-email" element={<ConfirmarTrocaEmail />} />
+
+          {/* Painel do Dono do SaaS (Acesso exclusivo role=master) */}
+          <Route
+            path="/master"
+            element={
+              <ProtectedRoute permitirApenasMaster>
+                <MasterPainel />
+              </ProtectedRoute>
+            }
+          />
 
           {/* Rotas Autenticadas compartilhando o Layout Global */}
           <Route

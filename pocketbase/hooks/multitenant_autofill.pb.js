@@ -78,8 +78,16 @@ for (let i = 0; i < colecoesGerais.length; i++) {
   }, colNome)
 }
 
-// 2. Coleção users: herda do gestor autenticado ou da loja atribuída
+// 2. Coleção users: herda do gestor autenticado ou da loja atribuída (exceto para usuários com role 'master')
 onRecordCreateRequest((e) => {
+  const role = e.record.getString('role')
+  if (role === 'master') {
+    // Usuários master não têm cliente_id
+    e.record.set('cliente_id', '')
+    e.next()
+    return
+  }
+
   let cid = ''
   // Prioridade: gestor logado que está criando o usuário
   if (e.auth) {

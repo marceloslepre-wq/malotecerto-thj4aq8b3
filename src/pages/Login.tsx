@@ -38,8 +38,12 @@ export default function Login() {
 
     setIsLoading(true)
     try {
-      await login(identity.trim(), password)
-      navigate('/inicio')
+      const loggedUser = await login(identity.trim(), password)
+      if (loggedUser?.role === 'master') {
+        navigate('/master')
+      } else {
+        navigate('/inicio')
+      }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Falha ao autenticar.'
       setErrorMessage(msg)
