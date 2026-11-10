@@ -1,6 +1,15 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { ArrowLeft, FileText, Loader2, Printer, CheckCircle2, XCircle } from 'lucide-react'
+import {
+  ArrowLeft,
+  FileText,
+  Loader2,
+  Printer,
+  CheckCircle2,
+  XCircle,
+  Download,
+  Share2,
+} from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -14,6 +23,8 @@ import { getErrorMessage } from '@/lib/pocketbase/errors'
 import { IdentificacaoVolume } from '@/components/IdentificacaoVolume'
 import { usePodeVerConteudo } from '@/lib/privacidade'
 import { buscarConteudosDosVolumes } from '@/services/volumeConteudo'
+import { gerarPdfComprovante, nomeArquivoComprovante } from '@/lib/comprovantePdf'
+import { useToast } from '@/hooks/use-toast'
 
 /** Comprovante completo da entrega — leitura e impressão. */
 export default function EntregaComprovante() {
@@ -27,6 +38,8 @@ export default function EntregaComprovante() {
   const [nomesExtras, setNomesExtras] = useState<Record<string, string>>({})
   // Valores reais por volume, lidos de volume_conteudo (Caixa/Gestor)
   const [valores, setValores] = useState<Record<string, number>>({})
+  const [gerandoPdf, setGerandoPdf] = useState(false)
+  const { toast } = useToast()
 
   useEffect(() => {
     if (!id) return
@@ -106,6 +119,15 @@ export default function EntregaComprovante() {
     entrega.expand?.recebeu_por?.name ||
     (entrega.recebeu_por ? nomesExtras[entrega.recebeu_por] : '') ||
     '—'
+  const gerarPdf = () =>
+    gerarPdfComprovante({
+      entrega,
+      itens,
+      nomeEntregou,
+      nomeRecebeu,
+      valores,
+      veConteudo,
+    })
 
   const recebidos = itens.filter((i) => i.resultado === 'recebido')
   const recusados = itens.filter((i) => i.resultado === 'recusado')
@@ -116,6 +138,83 @@ export default function EntregaComprovante() {
     return veConteudo ? Number(i.expand?.volume?.valor) || 0 : 0
   }
   const totalRecebido = recebidos.reduce((s, i) => s + valorDoVolume(i), 0)
+
+  const textoComprovante = (): string => {
+    const linhas = [
+      `Comprovante de entrega nº ${entrega.numero}`,
+      `Enviada em: ${formatarDataHora(entrega.enviado_em)}`,
+      `Confirmada em: ${entrega.confirmado_em ? formatarDataHora(entrega.confirmado_em) : '—'}`,
+      `Entregou: ${nomeEntregou}`,
+      `Recebeu: ${nomeRecebeu}`,
+      '',
+      'Volumes:',
+      ...itens.map((i) => {
+        const v = i.expand?.volume
+        const id = v ? IdentificacaoVolume.resumo(v) : 'Volume'
+        if (i.resultado === 'recusado') {
+          const motivo =
+            i.motivo_recusa_opcao === 'outro' && i.motivo_recusa_texto
+              ? i.motivo_recusa_texto
+              : (ROTULOS_OPCAO_RECUSA[i.motivo_recusa_opcao || 'outro'] ?? 'Outro')
+          return `- ${id}: Recusado (Motivo: ${motivo})`
+        }
+        const val = veConteudo ? valorDoVolume(i) : 0
+        const sufixo = veConteudo && val > 0 ? ` — ${formatarMoeda(val)}` : ''
+        return `- ${id}: Recebido${sufixo}`
+      }),
+    ]
+    const total = veConteudo ? totalRecebido : 0
+    if (veConteudo && total > 0) linhas.push(``, `Total recebido: ${formatarMoeda(total)}`)
+    linhas.push(
+      ``,
+      `Confirmado com PIN por ${nomeRecebeu} em ${
+        entrega.confirmado_em ? formatarDataHora(entrega.confirmado_em) : '—'
+      }`,
+    )
+    return linhas.join('\n')
+  }
+
+  const baixarPdf = () => {
+    try {
+      setGerandoPdf(true)
+      const doc = gerarPdf()
+      doc.save(nomeArquivoComprovante(entrega))
+    } catch (e) {
+      console.error(e)
+      toast({ title: 'Erro', description: 'Não foi possível gerar o PDF.', variant: 'destructive' })
+    } finally {
+      setGerandoPdf(false)
+    }
+  }
+
+  const compartilharWhatsapp = async () => {
+    const texto = textoComprovante()
+    try {
+      setGerandoPdf(true)
+      const doc = gerarPdf()
+      const blob = doc.output('blob')
+      const arquivo = new File([blob], nomeArquivoComprovante(entrega), { type: 'application/pdf' })
+      const nav = navigator as Navigator & {
+        canShare?: (data: { files?: File[] }) => boolean
+        share?: (data: { files?: File[]; title?: string; text?: string }) => Promise<void>
+      }
+      if (nav.share && nav.canShare?.({ files: [arquivo] })) {
+        await nav.share({ files: [arquivo], title: `Comprovante de entrega nº ${entrega.numero}` })
+        return
+      }
+      // Fallback: abre o WhatsApp com o texto do comprovante
+      window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, '_blank')
+    } catch (e) {
+      console.error(e)
+      toast({
+        title: 'Erro',
+        description: 'Não foi possível compartilhar.',
+        variant: 'destructive',
+      })
+    } finally {
+      setGerandoPdf(false)
+    }
+  }
 
   return (
     <div className="space-y-5 animate-fade-in max-w-xl mx-auto">
@@ -129,6 +228,30 @@ export default function EntregaComprovante() {
           className="rounded-xl h-11 ml-auto"
         >
           <Printer className="w-4 h-4 mr-2" /> Imprimir
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 max-w-xl mx-auto print:hidden">
+        <Button onClick={baixarPdf} disabled={gerandoPdf} className="rounded-xl h-11">
+          {gerandoPdf ? (
+            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+          ) : (
+            <Download className="w-4 h-4 mr-2" />
+          )}
+          Baixar PDF
+        </Button>
+        <Button
+          variant="outline"
+          onClick={compartilharWhatsapp}
+          disabled={gerandoPdf}
+          className="rounded-xl h-11 border-emerald-600 text-emerald-700 hover:bg-emerald-50"
+        >
+          {gerandoPdf ? (
+            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+          ) : (
+            <Share2 className="w-4 h-4 mr-2" />
+          )}
+          Compartilhar no WhatsApp
         </Button>
       </div>
 
