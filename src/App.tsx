@@ -31,6 +31,7 @@ import ReceberVolumes from './pages/ReceberVolumes'
 import EntregaComprovante from './pages/EntregaComprovante'
 import AlertasGestor from './pages/AlertasGestor'
 import ConfigPrazosGestor from './pages/ConfigPrazosGestor'
+import Relatorios from './pages/Relatorios'
 import NotFound from './pages/NotFound'
 
 const App = () => (
@@ -108,6 +109,14 @@ const App = () => (
               element={
                 <ProtectedRoute permitirApenasGestor>
                   <AlertasGestor />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/relatorios"
+              element={
+                <ProtectedRoute permitirApenasGestor>
+                  <Relatorios />
                 </ProtectedRoute>
               }
             />
