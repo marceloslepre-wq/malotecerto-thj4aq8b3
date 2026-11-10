@@ -17,10 +17,45 @@ onRecordCreate((e) => {
     throw new BadRequestError('O valor do volume deve ser maior que R$ 0,00.')
   }
 
+  // Determina e propaga o cliente_id a partir do fechamento ou do usuário criador
+  let clienteId = e.record.getString('cliente_id')
+  const fechamentoId = e.record.getString('fechamento')
+  let fechamentoRec = null
+  if (fechamentoId) {
+    try {
+      fechamentoRec = $app.findRecordById('fechamentos', fechamentoId)
+      if (!clienteId) {
+        clienteId = fechamentoRec.getString('cliente_id')
+      }
+    } catch (_) {}
+  }
+  if (!clienteId && e.record.getString('criado_por')) {
+    try {
+      const userCriador = $app.findRecordById('users', e.record.getString('criado_por'))
+      clienteId = userCriador.getString('cliente_id')
+    } catch (_) {}
+  }
+  if (clienteId) {
+    e.record.set('cliente_id', clienteId)
+  }
+
   if (tipo === 'envelope_banco') {
-    // numero_envelope obrigatório (unicidade garantida pelo índice único)
+    // numero_envelope obrigatório (unicidade dentro do cliente_id garantida pelo índice e validação defensiva)
     if (!numeroEnvelope) {
       throw new BadRequestError('Informe o número impresso do envelope.')
+    }
+    if (clienteId) {
+      const envExistente = $app.findRecordsByFilter(
+        'volumes',
+        'cliente_id = {:clienteId} && numero_envelope = {:num}',
+        '',
+        1,
+        0,
+        { clienteId: clienteId, num: numeroEnvelope },
+      )
+      if (envExistente.length > 0) {
+        throw new BadRequestError('Já existe um envelope cadastrado com este número nesta empresa.')
+      }
     }
     e.record.set('malote', '')
     e.record.set('lacre', '')
@@ -32,10 +67,14 @@ onRecordCreate((e) => {
       throw new BadRequestError('Informe o número do lacre.')
     }
 
-    // Lacre jamais pode ter sido usado — em nenhum malote, para sempre
-    const usados = $app.findRecordsByFilter('lacres_usados', 'lacre = {:lacre}', '', 1, 0, {
-      lacre: lacre,
-    })
+    // Lacre jamais pode ter sido usado dentro deste cliente_id
+    let filtroLacre = 'lacre = {:lacre}'
+    const paramsLacre = { lacre: lacre }
+    if (clienteId) {
+      filtroLacre = 'cliente_id = {:clienteId} && lacre = {:lacre}'
+      paramsLacre.clienteId = clienteId
+    }
+    const usados = $app.findRecordsByFilter('lacres_usados', filtroLacre, '', 1, 0, paramsLacre)
     if (usados.length > 0) {
       throw new BadRequestError('Este número de lacre já foi usado.')
     }
@@ -46,8 +85,10 @@ onRecordCreate((e) => {
     }
 
     // Malote precisa pertencer à loja do fechamento
-    const fechamento = $app.findRecordById('fechamentos', e.record.getString('fechamento'))
-    if (malote.getString('loja') !== fechamento.getString('loja')) {
+    if (!fechamentoRec && fechamentoId) {
+      fechamentoRec = $app.findRecordById('fechamentos', fechamentoId)
+    }
+    if (fechamentoRec && malote.getString('loja') !== fechamentoRec.getString('loja')) {
       throw new BadRequestError('O malote deve pertencer à mesma loja do fechamento.')
     }
 
@@ -69,6 +110,10 @@ onRecordAfterCreateSuccess((e) => {
     const registro = new Record($app.findCollectionByNameOrId('lacres_usados'))
     registro.set('lacre', lacre)
     registro.set('volume', e.record.id)
+    const clienteId = e.record.getString('cliente_id')
+    if (clienteId) {
+      registro.set('cliente_id', clienteId)
+    }
     $app.save(registro)
 
     // Malote passa a Em uso

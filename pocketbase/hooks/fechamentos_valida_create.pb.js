@@ -34,5 +34,23 @@ onRecordCreateRequest((e) => {
   // criado_por é sempre o usuário logado
   e.record.set('criado_por', auth.id)
 
+  // Preenche cliente_id a partir do usuário autenticado ou da loja
+  let clienteId = ''
+  try {
+    const userRec = $app.findRecordById('users', auth.id)
+    clienteId = userRec.getString('cliente_id')
+  } catch (_) {
+    clienteId = auth.getString('cliente_id')
+  }
+  if (!clienteId && lojaUsuario) {
+    try {
+      const lojaRec = $app.findRecordById('lojas', lojaUsuario)
+      clienteId = lojaRec.getString('cliente_id')
+    } catch (_) {}
+  }
+  if (clienteId) {
+    e.record.set('cliente_id', clienteId)
+  }
+
   e.next()
 }, 'fechamentos')

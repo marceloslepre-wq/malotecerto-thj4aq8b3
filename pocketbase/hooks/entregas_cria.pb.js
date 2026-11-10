@@ -132,10 +132,29 @@ routerAdd('POST', '/backend/v1/entregas', (e) => {
       volumesCarregados.push(vol)
     }
 
-    // 6. Calcula o próximo número sequencial da entrega
+    // 6. Determina o cliente_id da entrega a partir do usuário remetente ou dos volumes
+    let clienteId = authUser.getString('cliente_id')
+    if (!clienteId && volumesCarregados.length > 0) {
+      clienteId = volumesCarregados[0].getString('cliente_id')
+    }
+
+    // Calcula o próximo número sequencial da entrega DENTRO do mesmo cliente_id
     let proximoNumero = 1
     try {
-      const ultimas = $app.findRecordsByFilter('entregas', 'id != ""', '-numero', 1, 0)
+      let filtroNumero = 'id != ""'
+      const paramsFiltro = {}
+      if (clienteId) {
+        filtroNumero = 'cliente_id = {:clienteId}'
+        paramsFiltro.clienteId = clienteId
+      }
+      const ultimas = $app.findRecordsByFilter(
+        'entregas',
+        filtroNumero,
+        '-numero',
+        1,
+        0,
+        paramsFiltro,
+      )
       if (ultimas.length > 0) {
         proximoNumero = ultimas[0].getInt('numero') + 1
       }
@@ -156,6 +175,9 @@ routerAdd('POST', '/backend/v1/entregas', (e) => {
       entrega.set('papel_destino', proximoPapelEsperado)
       entrega.set('situacao', 'aguardando')
       entrega.set('enviado_em', agora)
+      if (clienteId) {
+        entrega.set('cliente_id', clienteId)
+      }
       txApp.save(entrega)
 
       entregaCriadaId = entrega.id
@@ -177,6 +199,9 @@ routerAdd('POST', '/backend/v1/entregas', (e) => {
         item.set('entrega', entrega.id)
         item.set('volume', vol.id)
         item.set('resultado', 'recebido') // valor padrão inicial
+        if (clienteId) {
+          item.set('cliente_id', clienteId)
+        }
         txApp.save(item)
 
         vol.set('situacao', 'em_entrega')
@@ -196,6 +221,7 @@ routerAdd('POST', '/backend/v1/entregas', (e) => {
         hist.set('volumes_ids', volsIdsArray.join(','))
         if (maloteIdHist) hist.set('malote', maloteIdHist)
         if (lacreHist) hist.set('lacre', lacreHist)
+        if (clienteId) hist.set('cliente_id', clienteId)
         hist.set(
           'detalhes',
           'Entrega nº ' +

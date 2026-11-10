@@ -1,7 +1,20 @@
+export interface Empresa {
+  id: string
+  razao_social: string
+  nome_fantasia?: string
+  cnpj?: string
+  endereco?: string
+  telefone?: string
+  email?: string
+  created: string
+  updated: string
+}
+
 export interface Loja {
   id: string
   nome: string
   ativo: boolean
+  cliente_id?: string
   created: string
   updated: string
 }
@@ -14,8 +27,10 @@ export interface UserRecord {
   avatar?: string
   role: 'caixa' | 'motorista' | 'financeiro' | 'gestor'
   loja?: string
+  cliente_id?: string
   expand?: {
     loja?: Loja
+    cliente_id?: Empresa
   }
   pin: string
   ativo: boolean
@@ -28,6 +43,7 @@ export interface Malote {
   id: string
   codigo: string
   loja: string
+  cliente_id?: string
   expand?: {
     loja?: Loja
   }
@@ -42,6 +58,7 @@ export interface Fechamento {
   data_movimento: string
   loja: string
   criado_por: string
+  cliente_id?: string
   expand?: {
     loja?: Loja
     criado_por?: UserRecord
@@ -88,6 +105,7 @@ export interface Volume {
   entrega_atual?: string
   responsavel_anterior?: string
   criado_por: string
+  cliente_id?: string
   created: string
   updated: string
   expand?: {

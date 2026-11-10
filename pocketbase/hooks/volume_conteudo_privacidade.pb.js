@@ -78,6 +78,11 @@ onRecordAfterCreateSuccess((e) => {
       rec.set('data_movimento', fech.getString('data_movimento'))
     } catch (_) {}
 
+    const clienteId = vol.getString('cliente_id')
+    if (clienteId) {
+      rec.set('cliente_id', clienteId)
+    }
+
     $app.save(rec)
   }
 

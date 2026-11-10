@@ -14,6 +14,7 @@ export interface Entrega {
   papel_destino: PapelDestino
   enviado_em: string
   confirmado_em?: string
+  cliente_id?: string
   created: string
   updated: string
   expand?: {
@@ -30,6 +31,7 @@ export interface EntregaVolume {
   motivo_recusa_opcao?: OpcaoRecusa | ''
   motivo_recusa_texto?: string
   lacre_digitado?: string
+  cliente_id?: string
   created: string
   expand?: {
     volume?: import('@/types/database').Volume & {
