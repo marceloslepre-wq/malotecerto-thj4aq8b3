@@ -272,6 +272,7 @@ export default function Layout() {
           <ErrorBoundary>
             <Outlet />
           </ErrorBoundary>
+          {/* Rodapé da aplicação com versão atual */}
           <footer className="mt-8 text-center text-[11px] text-[#5B6675]/80 font-mono">
             Controle de Envelopes v0.0.49
           </footer>
