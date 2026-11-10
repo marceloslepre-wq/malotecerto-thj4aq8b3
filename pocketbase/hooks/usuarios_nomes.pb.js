@@ -1,8 +1,9 @@
 /**
- * Endpoint customizado: POST /backend/v1/usuarios-nomes
+ * Endpoint customizado: POST /backend/v1/usuarios-nomes e GET /backend/v1/usuarios-nomes
  * Recebe uma lista de IDs de usuários e retorna um dicionário { [id]: nome }.
  * Apenas usuários autenticados podem consultar.
- * Retorna apenas o campo name (ou username), protegendo email, pin e dados sensíveis.
+ * Retorna apenas o campo name (ou username) e SOMENTE de usuários pertencentes
+ * à MESMA empresa (cliente_id) do usuário autenticado.
  */
 
 routerAdd('GET', '/backend/v1/usuarios-nomes', (e) => {
@@ -20,6 +21,7 @@ routerAdd('GET', '/backend/v1/usuarios-nomes', (e) => {
       return jsonErro(401, 'Usuário não autenticado.')
     }
 
+    const clienteId = authUser.getString('cliente_id')
     const idsParam = e.request.url.query().get('ids') || ''
     const ids = idsParam ? idsParam.split(',') : []
 
@@ -29,7 +31,10 @@ routerAdd('GET', '/backend/v1/usuarios-nomes', (e) => {
       if (!id) continue
       try {
         const u = $app.findRecordById('users', id)
-        mapa[id] = u.getString('name') || u.getString('username') || 'Usuário'
+        // Só retorna nome se pertencer à mesma empresa
+        if (clienteId && u.getString('cliente_id') === clienteId) {
+          mapa[id] = u.getString('name') || u.getString('username') || 'Usuário'
+        }
       } catch (_) {}
     }
 
@@ -58,6 +63,7 @@ routerAdd('POST', '/backend/v1/usuarios-nomes', (e) => {
       return jsonErro(401, 'Usuário não autenticado.')
     }
 
+    const clienteId = authUser.getString('cliente_id')
     const body = e.requestInfo().body || {}
     const ids = Array.isArray(body.ids) ? body.ids : []
 
@@ -67,7 +73,9 @@ routerAdd('POST', '/backend/v1/usuarios-nomes', (e) => {
       if (!id) continue
       try {
         const u = $app.findRecordById('users', id)
-        mapa[id] = u.getString('name') || u.getString('username') || 'Usuário'
+        if (clienteId && u.getString('cliente_id') === clienteId) {
+          mapa[id] = u.getString('name') || u.getString('username') || 'Usuário'
+        }
       } catch (_) {}
     }
 

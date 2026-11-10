@@ -32,9 +32,13 @@ routerAdd('POST', '/backend/v1/entregas/{id}/cancelar', (e) => {
       return jsonErro(400, 'Identificador da entrega não fornecido na URL.')
     }
 
+    const clienteId = authUser.getString('cliente_id')
     let entrega
     try {
       entrega = $app.findRecordById('entregas', id)
+      if (clienteId && entrega.getString('cliente_id') !== clienteId) {
+        return jsonErro(404, 'Entrega não encontrada.')
+      }
     } catch (_) {
       return jsonErro(404, 'Entrega não encontrada.')
     }
@@ -96,6 +100,9 @@ routerAdd('POST', '/backend/v1/entregas/{id}/cancelar', (e) => {
         hist.set('acao', 'cancelamento_entrega')
         hist.set('entrega_numero', entrega.getInt('numero'))
         hist.set('volumes_ids', volsIdsArray.join(','))
+        if (clienteId) {
+          hist.set('cliente_id', clienteId)
+        }
         hist.set(
           'detalhes',
           'Entrega nº ' +

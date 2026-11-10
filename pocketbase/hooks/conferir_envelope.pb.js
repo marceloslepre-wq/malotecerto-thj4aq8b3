@@ -54,9 +54,13 @@ routerAdd('POST', '/backend/v1/volumes/{id}/conferir-envelope', (e) => {
       return jsonErro(400, 'Identificador do volume não fornecido.')
     }
 
+    const clienteId = authUser.getString('cliente_id')
     let volume
     try {
       volume = $app.findRecordById('volumes', id)
+      if (clienteId && volume.getString('cliente_id') !== clienteId) {
+        return jsonErro(404, 'Volume não encontrado.')
+      }
     } catch (_) {
       return jsonErro(404, 'Volume não encontrado.')
     }
@@ -189,6 +193,9 @@ routerAdd('POST', '/backend/v1/volumes/{id}/conferir-envelope', (e) => {
       recConf.set('documentos_conferidos', docsConferidosFinal)
       recConf.set('observacao', observacao)
       recConf.set('resultado', resultado)
+      if (clienteId) {
+        recConf.set('cliente_id', clienteId)
+      }
       txApp.save(recConf)
 
       // 3. Registrar no histórico permanente (historico)
@@ -198,6 +205,9 @@ routerAdd('POST', '/backend/v1/volumes/{id}/conferir-envelope', (e) => {
         hist.set('usuario', authUser.id)
         hist.set('acao', resultado)
         hist.set('volumes_ids', volume.id)
+        if (clienteId) {
+          hist.set('cliente_id', clienteId)
+        }
 
         const numEnv = volume.getString('numero_envelope')
         const idEnvelope = numEnv ? '#' + numEnv : volume.id
@@ -244,6 +254,9 @@ routerAdd('POST', '/backend/v1/volumes/{id}/conferir-envelope', (e) => {
           const alertaRec = new Record(alertasCol)
           alertaRec.set('tipo', 'conferencia_diferenca')
           alertaRec.set('volume', volume.id)
+          if (clienteId) {
+            alertaRec.set('cliente_id', clienteId)
+          }
           // Quem entregou ao gestor (responsável anterior) ou responsavel_atual antes de gestor
           const respAnterior = volume.getString('responsavel_anterior')
           if (respAnterior) {

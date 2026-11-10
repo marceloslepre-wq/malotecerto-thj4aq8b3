@@ -76,9 +76,13 @@ function handleLiberarMalote(e) {
       return jsonErro(400, 'PIN incorreto. Verifique o seu PIN de 4 a 6 dígitos.')
     }
 
+    const clienteId = authUser.getString('cliente_id')
     let volume
     try {
       volume = $app.findRecordById('volumes', volumeId)
+      if (clienteId && volume.getString('cliente_id') !== clienteId) {
+        return jsonErro(404, 'Volume não encontrado.')
+      }
     } catch (_) {
       return jsonErro(404, 'Volume não encontrado.')
     }
@@ -219,6 +223,9 @@ function handleLiberarMalote(e) {
           const rec = new Record(lacresCol)
           rec.set('lacre', lacre)
           rec.set('volume', volume.id)
+          if (clienteId) {
+            rec.set('cliente_id', clienteId)
+          }
           txApp.save(rec)
         } catch (_) {}
       }
@@ -243,6 +250,9 @@ function handleLiberarMalote(e) {
         histConf.set('volumes_ids', volume.id)
         if (maloteId) histConf.set('malote', maloteId)
         if (lacre) histConf.set('lacre', lacre)
+        if (clienteId) {
+          histConf.set('cliente_id', clienteId)
+        }
 
         let detalheConf = ''
         const descMalote = lacre ? 'Malote lacre ' + lacre : 'Malote ' + volume.id
@@ -283,6 +293,9 @@ function handleLiberarMalote(e) {
         histLib.set('volumes_ids', volume.id)
         if (maloteId) histLib.set('malote', maloteId)
         if (lacre) histLib.set('lacre', lacre)
+        if (clienteId) {
+          histLib.set('cliente_id', clienteId)
+        }
         histLib.set(
           'detalhes',
           'Gestor ' +
@@ -303,6 +316,9 @@ function handleLiberarMalote(e) {
           const alertaRec = new Record(alertasCol)
           alertaRec.set('tipo', 'conferencia_diferenca')
           alertaRec.set('volume', volume.id)
+          if (clienteId) {
+            alertaRec.set('cliente_id', clienteId)
+          }
           const respAnterior = volume.getString('responsavel_anterior')
           if (respAnterior) {
             alertaRec.set('usuario_envolvido', respAnterior)

@@ -1,15 +1,15 @@
 {
-  "generatedAt": "2026-11-10T21:20:54.508Z",
+  "generatedAt": "2026-11-10T21:40:40.921Z",
   "collections": [
     {
       "name": "users",
       "type": "auth",
       "apiRules": {
-        "list": "@request.auth.role = \"gestor\" || id = @request.auth.id",
-        "view": "@request.auth.role = \"gestor\" || id = @request.auth.id",
+        "list": "@request.auth.id != \"\" && cliente_id = @request.auth.cliente_id && (@request.auth.role = \"gestor\" || id = @request.auth.id)",
+        "view": "@request.auth.id != \"\" && cliente_id = @request.auth.cliente_id && (@request.auth.role = \"gestor\" || id = @request.auth.id)",
         "create": "@request.auth.role = \"gestor\"",
-        "update": "(@request.auth.role = \"gestor\" || id = @request.auth.id) && (@request.auth.role = \"gestor\" || (@request.body.role:changed = false && @request.body.ativo:changed = false && @request.body.loja:changed = false))",
-        "delete": ""
+        "update": "(@request.auth.role = \"gestor\" || id = @request.auth.id) && cliente_id = @request.auth.cliente_id && (@request.auth.role = \"gestor\" || (@request.body.role:changed = false && @request.body.ativo:changed = false && @request.body.loja:changed = false))",
+        "delete": null
       },
       "fields": [
         {
@@ -89,11 +89,11 @@
       "name": "lojas",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != \"\"",
-        "view": "@request.auth.id != \"\"",
+        "list": "@request.auth.id != \"\" && cliente_id = @request.auth.cliente_id",
+        "view": "@request.auth.id != \"\" && cliente_id = @request.auth.cliente_id",
         "create": "@request.auth.role = \"gestor\"",
-        "update": "@request.auth.role = \"gestor\"",
-        "delete": ""
+        "update": "@request.auth.role = \"gestor\" && cliente_id = @request.auth.cliente_id",
+        "delete": null
       },
       "fields": [
         {
@@ -139,11 +139,11 @@
       "name": "malotes",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != \"\"",
-        "view": "@request.auth.id != \"\"",
+        "list": "@request.auth.id != \"\" && cliente_id = @request.auth.cliente_id",
+        "view": "@request.auth.id != \"\" && cliente_id = @request.auth.cliente_id",
         "create": "@request.auth.role = \"gestor\"",
-        "update": "@request.auth.role = \"gestor\"",
-        "delete": ""
+        "update": "@request.auth.role = \"gestor\" && cliente_id = @request.auth.cliente_id",
+        "delete": null
       },
       "fields": [
         {
@@ -204,11 +204,11 @@
       "name": "fechamentos",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.role = \"gestor\" || criado_por = @request.auth.id || loja = @request.auth.loja",
-        "view": "@request.auth.role = \"gestor\" || criado_por = @request.auth.id || loja = @request.auth.loja",
+        "list": "@request.auth.id != \"\" && cliente_id = @request.auth.cliente_id && (@request.auth.role = \"gestor\" || criado_por = @request.auth.id || loja = @request.auth.loja)",
+        "view": "@request.auth.id != \"\" && cliente_id = @request.auth.cliente_id && (@request.auth.role = \"gestor\" || criado_por = @request.auth.id || loja = @request.auth.loja)",
         "create": "@request.auth.id != \"\"",
-        "update": "",
-        "delete": ""
+        "update": null,
+        "delete": null
       },
       "fields": [
         {
@@ -263,11 +263,11 @@
       "name": "volumes",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.role = \"gestor\" || responsavel_atual = @request.auth.id || criado_por = @request.auth.id || @collection.entrega_volumes.entrega.recebeu_por ?= @request.auth.id",
-        "view": "@request.auth.role = \"gestor\" || responsavel_atual = @request.auth.id || criado_por = @request.auth.id || @collection.entrega_volumes.entrega.recebeu_por ?= @request.auth.id",
+        "list": "@request.auth.id != \"\" && cliente_id = @request.auth.cliente_id && (@request.auth.role = \"gestor\" || responsavel_atual = @request.auth.id || criado_por = @request.auth.id || @collection.entrega_volumes.entrega.recebeu_por ?= @request.auth.id)",
+        "view": "@request.auth.id != \"\" && cliente_id = @request.auth.cliente_id && (@request.auth.role = \"gestor\" || responsavel_atual = @request.auth.id || criado_por = @request.auth.id || @collection.entrega_volumes.entrega.recebeu_por ?= @request.auth.id)",
         "create": "@request.auth.id != \"\"",
-        "update": "",
-        "delete": ""
+        "update": null,
+        "delete": null
       },
       "fields": [
         {
@@ -446,11 +446,11 @@
       "name": "lacres_usados",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != \"\"",
-        "view": "@request.auth.id != \"\"",
-        "create": "",
-        "update": "",
-        "delete": ""
+        "list": "@request.auth.id != \"\" && cliente_id = @request.auth.cliente_id",
+        "view": "@request.auth.id != \"\" && cliente_id = @request.auth.cliente_id",
+        "create": null,
+        "update": null,
+        "delete": null
       },
       "fields": [
         {
@@ -496,8 +496,8 @@
       "name": "entregas",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.role = \"gestor\" || entregou_por = @request.auth.id || recebeu_por = @request.auth.id",
-        "view": "@request.auth.role = \"gestor\" || entregou_por = @request.auth.id || recebeu_por = @request.auth.id",
+        "list": "@request.auth.id != \"\" && cliente_id = @request.auth.cliente_id && (@request.auth.role = \"gestor\" || entregou_por = @request.auth.id || recebeu_por = @request.auth.id)",
+        "view": "@request.auth.id != \"\" && cliente_id = @request.auth.cliente_id && (@request.auth.role = \"gestor\" || entregou_por = @request.auth.id || recebeu_por = @request.auth.id)",
         "create": null,
         "update": null,
         "delete": null
@@ -581,8 +581,8 @@
       "name": "entrega_volumes",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.role = \"gestor\" || entrega.entregou_por = @request.auth.id || entrega.recebeu_por = @request.auth.id",
-        "view": "@request.auth.role = \"gestor\" || entrega.entregou_por = @request.auth.id || entrega.recebeu_por = @request.auth.id",
+        "list": "@request.auth.id != \"\" && cliente_id = @request.auth.cliente_id && (@request.auth.role = \"gestor\" || entrega.entregou_por = @request.auth.id || entrega.recebeu_por = @request.auth.id)",
+        "view": "@request.auth.id != \"\" && cliente_id = @request.auth.cliente_id && (@request.auth.role = \"gestor\" || entrega.entregou_por = @request.auth.id || entrega.recebeu_por = @request.auth.id)",
         "create": null,
         "update": null,
         "delete": null
@@ -660,8 +660,8 @@
       "name": "lacre_tentativas",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != \"\"",
-        "view": "@request.auth.id != \"\"",
+        "list": "@request.auth.id != \"\" && cliente_id = @request.auth.cliente_id",
+        "view": "@request.auth.id != \"\" && cliente_id = @request.auth.cliente_id",
         "create": null,
         "update": null,
         "delete": null
@@ -722,8 +722,8 @@
       "name": "historico",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != \"\"",
-        "view": "@request.auth.id != \"\"",
+        "list": "@request.auth.id != \"\" && cliente_id = @request.auth.cliente_id",
+        "view": "@request.auth.id != \"\" && cliente_id = @request.auth.cliente_id",
         "create": null,
         "update": null,
         "delete": null
@@ -804,8 +804,8 @@
       "name": "volume_conteudo",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != \"\" && (@request.auth.role = \"gestor\" || volume.criado_por = @request.auth.id)",
-        "view": "@request.auth.id != \"\" && (@request.auth.role = \"gestor\" || volume.criado_por = @request.auth.id)",
+        "list": "@request.auth.id != \"\" && cliente_id = @request.auth.cliente_id && (@request.auth.role = \"gestor\" || volume.criado_por = @request.auth.id)",
+        "view": "@request.auth.id != \"\" && cliente_id = @request.auth.cliente_id && (@request.auth.role = \"gestor\" || volume.criado_por = @request.auth.id)",
         "create": null,
         "update": null,
         "delete": null
@@ -870,8 +870,8 @@
       "name": "volume_conferencias",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != \"\" && (@request.auth.role = \"gestor\" || volume.criado_por = @request.auth.id)",
-        "view": "@request.auth.id != \"\" && (@request.auth.role = \"gestor\" || volume.criado_por = @request.auth.id)",
+        "list": "@request.auth.id != \"\" && cliente_id = @request.auth.cliente_id && (@request.auth.role = \"gestor\" || volume.criado_por = @request.auth.id)",
+        "view": "@request.auth.id != \"\" && cliente_id = @request.auth.cliente_id && (@request.auth.role = \"gestor\" || volume.criado_por = @request.auth.id)",
         "create": null,
         "update": null,
         "delete": null
@@ -927,6 +927,13 @@
           "required": true,
           "system": false,
           "selectValues": ["conferido", "conferido_com_diferenca"]
+        },
+        {
+          "name": "cliente_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "empresa"
         }
       ],
       "indexes": [
@@ -938,10 +945,10 @@
       "name": "alertas",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != \"\" && @request.auth.role = \"gestor\"",
-        "view": "@request.auth.id != \"\" && @request.auth.role = \"gestor\"",
+        "list": "@request.auth.id != \"\" && @request.auth.role = \"gestor\" && cliente_id = @request.auth.cliente_id",
+        "view": "@request.auth.id != \"\" && @request.auth.role = \"gestor\" && cliente_id = @request.auth.cliente_id",
         "create": null,
-        "update": "@request.auth.id != \"\" && @request.auth.role = \"gestor\" && @request.body.tipo:changed = false && @request.body.volume:changed = false && @request.body.entrega:changed = false && @request.body.motivo:changed = false && @request.body.usuario_envolvido:changed = false && @request.body.situacao_volume:changed = false && @request.body.dias_parado:changed = false && @request.body.parado_desde:changed = false",
+        "update": "@request.auth.id != \"\" && @request.auth.role = \"gestor\" && cliente_id = @request.auth.cliente_id && @request.body.tipo:changed = false && @request.body.volume:changed = false && @request.body.entrega:changed = false && @request.body.motivo:changed = false && @request.body.usuario_envolvido:changed = false && @request.body.situacao_volume:changed = false && @request.body.dias_parado:changed = false && @request.body.parado_desde:changed = false",
         "delete": null
       },
       "fields": [
@@ -1036,10 +1043,10 @@
       "name": "configuracoes",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != \"\" && @request.auth.role = \"gestor\"",
-        "view": "@request.auth.id != \"\" && @request.auth.role = \"gestor\"",
+        "list": "@request.auth.id != \"\" && @request.auth.role = \"gestor\" && cliente_id = @request.auth.cliente_id",
+        "view": "@request.auth.id != \"\" && @request.auth.role = \"gestor\" && cliente_id = @request.auth.cliente_id",
         "create": "@request.auth.id != \"\" && @request.auth.role = \"gestor\"",
-        "update": "@request.auth.id != \"\" && @request.auth.role = \"gestor\"",
+        "update": "@request.auth.id != \"\" && @request.auth.role = \"gestor\" && cliente_id = @request.auth.cliente_id",
         "delete": null
       },
       "fields": [
@@ -1095,10 +1102,10 @@
       "name": "empresa",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != \"\"",
-        "view": "@request.auth.id != \"\"",
-        "create": "@request.auth.role = \"gestor\"",
-        "update": "@request.auth.role = \"gestor\"",
+        "list": "@request.auth.id != \"\" && (@request.auth.cliente_id = \"v8dzdhw7smiou73\" || id = @request.auth.cliente_id)",
+        "view": "@request.auth.id != \"\" && (@request.auth.cliente_id = \"v8dzdhw7smiou73\" || id = @request.auth.cliente_id)",
+        "create": "@request.auth.role = \"gestor\" && @request.auth.cliente_id = \"v8dzdhw7smiou73\"",
+        "update": "@request.auth.role = \"gestor\" && @request.auth.cliente_id = \"v8dzdhw7smiou73\"",
         "delete": null
       },
       "fields": [
@@ -1151,6 +1158,12 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "ativo",
+          "type": "bool",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [

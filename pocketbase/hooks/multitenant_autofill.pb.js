@@ -1,34 +1,94 @@
 /**
- * Preenchimento automático de cliente_id em novos registros de dados:
- * - lojas (a partir do usuário autenticado se houver)
- * - users (a partir do usuário gestor que está criando ou da loja atribuída)
- * - volume_conteudo (a partir do volume vinculado)
- * - configuracoes (a partir do usuário autenticado)
+ * Preenchimento e garantia de cliente_id em todos os novos registros no servidor:
+ * "Todo registro novo recebe o cliente_id automaticamente no servidor, nunca vindo da tela."
+ * Garante que qualquer cliente_id vindo do corpo da requisição seja SOBRESCRITO / IGNORADO
+ * pelo valor da empresa do usuário autenticado.
  *
- * NOTA: helpers declarados DENTRO dos handlers/callbacks para compatibilidade com jsvm.
+ * Coleções cobertas:
+ * - fechamentos
+ * - volumes
+ * - volume_conteudo
+ * - volume_conferencias
+ * - entregas
+ * - entrega_volumes
+ * - lacres_usados
+ * - lacre_tentativas
+ * - historico
+ * - alertas
+ * - lojas
+ * - malotes
+ * - configuracoes
+ * - users
+ *
+ * NOTA: helpers declarados DENTRO dos handlers/callbacks para compatibilidade com JSVM do PocketBase.
  */
 
-onRecordCreateRequest((e) => {
-  // Lojas criadas pelo gestor
-  if (!e.record.getString('cliente_id')) {
+// 1. Coleções operacionais gerais: herdam estritamente de e.auth.cliente_id
+const colecoesGerais = [
+  'fechamentos',
+  'volumes',
+  'volume_conteudo',
+  'volume_conferencias',
+  'entregas',
+  'entrega_volumes',
+  'lacres_usados',
+  'lacre_tentativas',
+  'historico',
+  'alertas',
+  'lojas',
+  'malotes',
+  'configuracoes',
+]
+
+for (let i = 0; i < colecoesGerais.length; i++) {
+  const colNome = colecoesGerais[i]
+  onRecordCreateRequest((e) => {
     let cid = ''
     if (e.auth) {
       try {
         cid = e.auth.getString('cliente_id')
       } catch (_) {}
     }
+    // Se o registro é volume_conteudo e não tem auth, tenta obter do volume
+    if (!cid && colNome === 'volume_conteudo') {
+      const volId = e.record.getString('volume')
+      if (volId) {
+        try {
+          const volRec = $app.findRecordById('volumes', volId)
+          cid = volRec.getString('cliente_id')
+        } catch (_) {}
+      }
+    }
+    // Se o registro é volume_conferencias e não tem auth, tenta obter do volume
+    if (!cid && colNome === 'volume_conferencias') {
+      const volId = e.record.getString('volume')
+      if (volId) {
+        try {
+          const volRec = $app.findRecordById('volumes', volId)
+          cid = volRec.getString('cliente_id')
+        } catch (_) {}
+      }
+    }
+
     if (cid) {
+      // Sobrescreve sempre, ignorando qualquer valor enviado do cliente
       e.record.set('cliente_id', cid)
     }
-  }
-  e.next()
-}, 'lojas')
+    e.next()
+  }, colNome)
+}
 
+// 2. Coleção users: herda do gestor autenticado ou da loja atribuída
 onRecordCreateRequest((e) => {
-  // Usuários criados pelo gestor ou com loja
-  if (!e.record.getString('cliente_id')) {
-    let cid = ''
-    // 1. Tenta herdar da loja se informada
+  let cid = ''
+  // Prioridade: gestor logado que está criando o usuário
+  if (e.auth) {
+    try {
+      cid = e.auth.getString('cliente_id')
+    } catch (_) {}
+  }
+  // Se ainda não achou (ex.: bootstrap interno), tenta via loja
+  if (!cid) {
     const lojaId = e.record.getString('loja')
     if (lojaId) {
       try {
@@ -36,28 +96,10 @@ onRecordCreateRequest((e) => {
         cid = lojaRec.getString('cliente_id')
       } catch (_) {}
     }
-    // 2. Tenta herdar do usuário autenticado (gestor logado)
-    if (!cid && e.auth) {
-      try {
-        cid = e.auth.getString('cliente_id')
-      } catch (_) {}
-    }
-    if (cid) {
-      e.record.set('cliente_id', cid)
-    }
+  }
+
+  if (cid) {
+    e.record.set('cliente_id', cid)
   }
   e.next()
 }, 'users')
-
-onRecordCreateRequest((e) => {
-  // Configurações criadas pelo gestor
-  if (!e.record.getString('cliente_id') && e.auth) {
-    try {
-      const cid = e.auth.getString('cliente_id')
-      if (cid) {
-        e.record.set('cliente_id', cid)
-      }
-    } catch (_) {}
-  }
-  e.next()
-}, 'configuracoes')

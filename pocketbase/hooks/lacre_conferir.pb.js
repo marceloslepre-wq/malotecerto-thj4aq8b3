@@ -46,9 +46,13 @@ routerAdd('POST', '/backend/v1/conferir-lacre', (e) => {
       return jsonErro(400, 'Digite o número do lacre do malote.')
     }
 
+    const clienteId = authUser.getString('cliente_id')
     let volume
     try {
       volume = $app.findRecordById('volumes', volumeId)
+      if (clienteId && volume.getString('cliente_id') !== clienteId) {
+        return jsonErro(404, 'Volume não encontrado.')
+      }
     } catch (_) {
       return jsonErro(404, 'Volume não encontrado.')
     }
@@ -66,6 +70,9 @@ routerAdd('POST', '/backend/v1/conferir-lacre', (e) => {
         rec.set('lacre_digitado', digitado)
         if (entregaId) {
           rec.set('entrega', entregaId)
+        }
+        if (clienteId) {
+          rec.set('cliente_id', clienteId)
         }
         $app.save(rec)
       } catch (_) {
@@ -104,6 +111,9 @@ routerAdd('POST', '/backend/v1/conferir-lacre', (e) => {
           alertaRec.set('usuario_envolvido', quemEstavaComVolume)
         }
         alertaRec.set('lido', false)
+        if (clienteId) {
+          alertaRec.set('cliente_id', clienteId)
+        }
         $app.save(alertaRec)
       } catch (_) {
         // Falha no alerta não interrompe resposta
@@ -116,6 +126,9 @@ routerAdd('POST', '/backend/v1/conferir-lacre', (e) => {
         hist.set('usuario', authUser.id)
         hist.set('acao', 'lacre_invalido')
         hist.set('volumes_ids', volumeId)
+        if (clienteId) {
+          hist.set('cliente_id', clienteId)
+        }
         const maloteId = volume.getString('malote')
         if (maloteId) hist.set('malote', maloteId)
         hist.set('lacre', digitado)

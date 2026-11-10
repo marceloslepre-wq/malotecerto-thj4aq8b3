@@ -91,6 +91,11 @@ routerAdd('POST', '/backend/v1/entregas', (e) => {
       return jsonErro(400, 'O destinatário selecionado está inativo no sistema.')
     }
 
+    const authClienteId = authUser.getString('cliente_id')
+    if (authClienteId && recebedor.getString('cliente_id') !== authClienteId) {
+      return jsonErro(403, 'O destinatário selecionado pertence a outra empresa.')
+    }
+
     const papelDestinatario = recebedor.getString('role')
     if (papelDestinatario !== proximoPapelEsperado) {
       return jsonErro(
@@ -116,6 +121,10 @@ routerAdd('POST', '/backend/v1/entregas', (e) => {
 
       if (vol.getString('responsavel_atual') !== authUser.id) {
         return jsonErro(403, 'Você não é o responsável atual de todos os volumes selecionados.')
+      }
+
+      if (authClienteId && vol.getString('cliente_id') !== authClienteId) {
+        return jsonErro(403, 'O volume pertence a outra empresa.')
       }
 
       const sit = vol.getString('situacao')

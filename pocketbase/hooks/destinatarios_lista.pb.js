@@ -5,8 +5,8 @@
  * - Motorista -> Usuários do Financeiro ativos
  * - Financeiro -> Gestores/Donos ativos
  *
- * Funciona de forma segura no servidor, sem que o cliente precise de acesso
- * irrestrito de leitura a toda a tabela users.
+ * Funciona de forma segura no servidor, filtrando OBRIGATORIAMENTE pelo cliente_id
+ * da empresa do usuário autenticado, garantindo isolamento total multi-tenant.
  */
 
 routerAdd('GET', '/backend/v1/destinatarios', (e) => {
@@ -22,6 +22,11 @@ routerAdd('GET', '/backend/v1/destinatarios', (e) => {
     const authUser = e.auth
     if (!authUser) {
       return jsonErro(401, 'Usuário não autenticado.')
+    }
+
+    const clienteId = authUser.getString('cliente_id')
+    if (!clienteId) {
+      return jsonErro(403, 'Usuário sem empresa vinculada.')
     }
 
     const papelOrigem = authUser.getString('role')
@@ -41,8 +46,9 @@ routerAdd('GET', '/backend/v1/destinatarios', (e) => {
       })
     }
 
-    // Busca usuários com o papel de destino e ativos
-    const filtro = "role = '" + papelDestino + "' && ativo = true"
+    // Busca usuários com o papel de destino, ativos e DO MESMO cliente_id
+    const filtro =
+      "role = '" + papelDestino + "' && ativo = true && cliente_id = '" + clienteId + "'"
     const usuarios = $app.findRecordsByFilter('users', filtro, 'name', 100, 0)
 
     const resultado = []
@@ -56,9 +62,12 @@ routerAdd('GET', '/backend/v1/destinatarios', (e) => {
       if (lojaId) {
         try {
           const lj = $app.findRecordById('lojas', lojaId)
-          lojaInfo = {
-            id: lj.id,
-            nome: lj.getString('nome'),
+          // Garante que a loja também pertença ao cliente
+          if (lj.getString('cliente_id') === clienteId) {
+            lojaInfo = {
+              id: lj.id,
+              nome: lj.getString('nome'),
+            }
           }
         } catch (_) {}
       }

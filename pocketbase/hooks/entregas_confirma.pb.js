@@ -49,10 +49,14 @@ routerAdd('POST', '/backend/v1/entregas/{id}/confirmar', (e) => {
       return jsonErro(400, 'Identificador da entrega não fornecido na URL.')
     }
 
+    const clienteId = authUser.getString('cliente_id')
     // 1. Busca a entrega
     let entrega
     try {
       entrega = $app.findRecordById('entregas', id)
+      if (clienteId && entrega.getString('cliente_id') !== clienteId) {
+        return jsonErro(404, 'Entrega não encontrada.')
+      }
     } catch (_) {
       return jsonErro(404, 'Entrega não encontrada.')
     }
@@ -249,6 +253,9 @@ routerAdd('POST', '/backend/v1/entregas/{id}/confirmar', (e) => {
               hRecusa.set('acao', 'recusa_volume')
               hRecusa.set('entrega_numero', entrega.getInt('numero'))
               hRecusa.set('volumes_ids', vId)
+              if (clienteId) {
+                hRecusa.set('cliente_id', clienteId)
+              }
               const volRecusado = txApp.findRecordById('volumes', vId)
               if (volRecusado.getString('tipo') === 'malote_lacre') {
                 hRecusa.set('malote', volRecusado.getString('malote'))
@@ -295,6 +302,9 @@ routerAdd('POST', '/backend/v1/entregas/{id}/confirmar', (e) => {
               // Quem estava com o volume quando aconteceu: entregou_por (o remetente da entrega)
               alertaRec.set('usuario_envolvido', entrega.getString('entregou_por'))
               alertaRec.set('lido', false)
+              if (clienteId) {
+                alertaRec.set('cliente_id', clienteId)
+              }
               txApp.save(alertaRec)
             }
           }
@@ -306,6 +316,9 @@ routerAdd('POST', '/backend/v1/entregas/{id}/confirmar', (e) => {
         histConfirma.set('acao', 'confirmacao_entrega')
         histConfirma.set('entrega_numero', entrega.getInt('numero'))
         histConfirma.set('volumes_ids', volumesRecebidosIds.join(','))
+        if (clienteId) {
+          histConfirma.set('cliente_id', clienteId)
+        }
         histConfirma.set(
           'detalhes',
           'Entrega nº ' +
