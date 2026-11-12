@@ -21,22 +21,15 @@ import {
   criarEntrega,
   cancelarEntrega,
   listarItensDaEntrega,
-  listarDestinatarios,
   DestinatarioEntrega,
 } from '@/services/entregas'
+import { listarDestinatariosDisponiveis } from '@/services/destinatarios'
 import { getErrorMessage } from '@/lib/pocketbase/errors'
 import { IdentificacaoVolume } from '@/components/IdentificacaoVolume'
 import { buscarNomesUsuarios } from '@/services/nomesUsuarios'
 import { usePodeVerConteudo, moedaSe } from '@/lib/privacidade'
 import type { Volume } from '@/types/database'
 import type { Entrega, EntregaVolume } from '@/types/entregas'
-
-/** Próximo papel do caminho: Caixa → Motorista → Financeiro → Gestor */
-const PROXIMO_PAPEL: Record<string, string> = {
-  caixa: 'motorista',
-  motorista: 'financeiro',
-  financeiro: 'gestor',
-}
 
 export default function EntregarVolumes() {
   const { user } = useAuth()
@@ -58,8 +51,6 @@ export default function EntregarVolumes() {
   const [enviando, setEnviando] = useState(false)
   const [cancelandoId, setCancelandoId] = useState('')
   const [nomesRecebedores, setNomesRecebedores] = useState<Record<string, string>>({})
-
-  const proximoPapel = user ? PROXIMO_PAPEL[user.role] : undefined
 
   const carregar = useCallback(async () => {
     if (!user?.id) return
@@ -104,11 +95,12 @@ export default function EntregarVolumes() {
     carregar()
   }, [carregar])
 
-  // Destinatários: busca via rota segura do backend que calcula o próximo papel e ignora regra de leitura de users
+  // Destinatários: TODOS os usuários ativos da mesma empresa (todos os papéis),
+  // via rota segura do backend (isola por cliente_id e ignora regra de leitura de users)
   useEffect(() => {
-    if (!proximoPapel) return
+    if (!user?.id) return
     let vivo = true
-    listarDestinatarios()
+    listarDestinatariosDisponiveis()
       .then((lista) => {
         if (vivo) setDestinatarios(lista)
       })
@@ -119,7 +111,7 @@ export default function EntregarVolumes() {
     return () => {
       vivo = false
     }
-  }, [proximoPapel])
+  }, [user?.id])
 
   /** Volumes que podem entrar em uma entrega agora */
   const disponiveis = useMemo(
@@ -381,15 +373,12 @@ export default function EntregarVolumes() {
                 <div className="text-lg font-bold">{moedaSe(veConteudo, totalSelecionado)}</div>
               </div>
 
-              {/* Destinatário: próximo papel do caminho */}
+              {/* Destinatário: TODOS os usuários ativos da empresa (qualquer perfil) */}
               <div className="space-y-1.5">
-                <Label className="text-sm font-semibold text-[#1C2430]">
-                  Entregar para ({rotuloPapel(proximoPapel)})
-                </Label>
+                <Label className="text-sm font-semibold text-[#1C2430]">Entregar para:</Label>
                 {destinatarios.length === 0 ? (
                   <p className="text-sm text-[#5B6675]">
-                    Nenhum {rotuloPapel(proximoPapel)?.toLowerCase()} ativo encontrado. Solicite ao
-                    gestor o cadastro.
+                    Nenhum usuário ativo encontrado na sua empresa. Solicite ao gestor o cadastro.
                   </p>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -401,7 +390,9 @@ export default function EntregarVolumes() {
                         className={cnDestinatario(destinatarioId === d.id)}
                       >
                         <div className="text-left">
-                          <p className="text-sm font-semibold">{d.name}</p>
+                          <p className="text-sm font-semibold">
+                            {d.name} — <span className="font-medium">{rotuloPapel(d.role)}</span>
+                          </p>
                           {d.loja?.nome && <p className="text-xs opacity-70">{d.loja.nome}</p>}
                         </div>
                       </button>

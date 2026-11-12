@@ -838,7 +838,7 @@ export function MasterPainel() {
 
       {/* FOOTER MASTER */}
       <footer className="border-t border-white/10 py-4 text-center text-xs text-slate-500 font-mono">
-        Controle de Envelopes & Malotes · SaaS Master v0.0.49
+        Controle de Envelopes & Malotes · SaaS Master v0.0.56
       </footer>
     </div>
   )

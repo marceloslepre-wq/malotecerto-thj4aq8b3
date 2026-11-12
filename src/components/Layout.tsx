@@ -195,14 +195,14 @@ export default function Layout() {
           <BotaoInstalarApp variante="menu" className="mt-3" />
           <Button
             variant="ghost"
-            onClick={logout}
+            onClick={sair}
             className="w-full mt-1 text-white/70 hover:text-white hover:bg-white/10 justify-start gap-2 h-10 px-3 rounded-xl"
           >
             <LogOut className="w-4 h-4" />
             <span className="text-xs font-medium">Sair</span>
           </Button>
           {/* Versão atual da aplicação */}
-          <div className="mt-2 text-center text-[10px] text-white/40 font-mono">v0.0.49</div>
+          <div className="mt-2 text-center text-[10px] text-white/40 font-mono">v0.0.56</div>
         </div>
       </aside>
 
@@ -284,8 +284,11 @@ export default function Layout() {
                 </span>
               </button>
             )}
-            {/* Menu do usuário: avatar + nome + perfil; abre dropdown com Sair (todos os papéis) */}
-            <div className="relative" ref={refMenuUsuario}>
+            {/*
+             Menu do usuário: avatar + nome + perfil; abre dropdown com Sair (todos os papéis)
+             Botão Sair LOGO ABAIXO do nome/perfil, dentro do bloco do usuário.
+           */}
+            <div className="relative flex flex-col items-end" ref={refMenuUsuario}>
               <button
                 onClick={() => setMenuUsuarioAberto((aberto) => !aberto)}
                 aria-expanded={menuUsuarioAberto}
@@ -310,6 +313,17 @@ export default function Layout() {
                     menuUsuarioAberto && 'rotate-180',
                   )}
                 />
+              </button>
+
+              {/* Sair LOGO ABAIXO do nome/perfil, sempre visível na barra superior */}
+              <button
+                onClick={sair}
+                title="Sair do sistema"
+                aria-label="Sair do sistema"
+                className="mt-0.5 flex items-center gap-1.5 rounded-xl bg-white px-2.5 py-1.5 text-xs font-semibold text-[#173A5F] border border-black/10 hover:bg-red-50 hover:text-red-600 transition-all press-pop shadow-sm"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                Sair
               </button>
 
               {menuUsuarioAberto && (
@@ -354,7 +368,7 @@ export default function Layout() {
           </ErrorBoundary>
           {/* Rodapé da aplicação com versão atual */}
           <footer className="mt-8 text-center text-[11px] text-[#5B6675]/80 font-mono">
-            Controle de Envelopes v0.0.49
+            Controle de Envelopes v0.0.56
           </footer>
         </main>
 

@@ -21,13 +21,6 @@ function ehRequisicaoDeApi(url) {
   if (url.pathname.startsWith('/_/')) return true
   const host = url.hostname
   if (host.includes('goskip.app')) return true // backend PocketBase (preview e produção)
-  if (import.meta.env && import.meta.env.VITE_POCKETBASE_URL) {
-    try {
-      return url.origin === new URL(import.meta.env.VITE_POCKETBASE_URL).origin
-    } catch (_) {
-      return false
-    }
-  }
   return false
 }
 
