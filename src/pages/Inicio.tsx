@@ -22,6 +22,7 @@ import {
   Send,
 } from 'lucide-react'
 import { rotuloPapel, formatarMoeda } from '@/lib/formatters'
+import { AvisoLicencaGestor } from '@/components/AvisoLicencaGestor'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import pb from '@/lib/pocketbase/client'
@@ -220,6 +221,9 @@ export default function Inicio() {
 
   return (
     <div className="space-y-6 animate-fade-in">
+      {/* Aviso de licença expirada/suspensa (apenas Gestor) */}
+      {isGestor && <AvisoLicencaGestor />}
+
       {/* Banner de boas-vindas */}
       <div className="bg-gradient-to-r from-[#173A5F] to-[#1F4C7A] text-white rounded-2xl p-6 shadow-md relative overflow-hidden">
         <div className="absolute right-0 top-0 translate-x-4 -translate-y-4 w-48 h-48 bg-white/5 rounded-full blur-2xl pointer-events-none" />

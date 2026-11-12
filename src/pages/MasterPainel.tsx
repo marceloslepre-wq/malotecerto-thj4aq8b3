@@ -49,6 +49,7 @@ import {
   type SalvarPlanoInput,
 } from '@/services/planos'
 import type { Empresa, Plano, Licenca } from '@/types/database'
+import LicencasMaster from './LicencasMaster'
 
 export function MasterPainel() {
   const { user, logout } = useAuth()
@@ -426,6 +427,13 @@ export function MasterPainel() {
               Empresas / Clientes ({empresas.length})
             </TabsTrigger>
             <TabsTrigger
+              value="licencas"
+              className="data-[state=active]:bg-[#E4572E] data-[state=active]:text-white rounded-lg px-4 py-2 font-semibold text-sm text-slate-300"
+            >
+              <KeyRound className="w-4 h-4 mr-2" />
+              Licenças de Clientes ({licencas.length})
+            </TabsTrigger>
+            <TabsTrigger
               value="distribuicao"
               className="data-[state=active]:bg-[#E4572E] data-[state=active]:text-white rounded-lg px-4 py-2 font-semibold text-sm text-slate-300"
             >
@@ -433,6 +441,11 @@ export function MasterPainel() {
               Distribuição por Planos
             </TabsTrigger>
           </TabsList>
+
+          {/* ABA: LICENÇAS DE CLIENTES */}
+          <TabsContent value="licencas" className="space-y-4">
+            <LicencasMaster />
+          </TabsContent>
 
           {/* ABA 1: CATÁLOGO DE PLANOS */}
           <TabsContent value="planos" className="space-y-4">
