@@ -52,8 +52,13 @@ import { rotuloPapel, PAPEIS_USUARIO, formatarData } from '@/lib/formatters'
 import pb from '@/lib/pocketbase/client'
 import { extractFieldErrors, getErrorMessage } from '@/lib/pocketbase/errors'
 import { toast } from '@/hooks/use-toast'
+import { useNavigate } from 'react-router-dom'
+import { useAuth } from '@/context/AuthContext'
+import { AlertTriangle } from 'lucide-react'
 
 export default function Usuarios() {
+  const { user: usuarioLogado, logout } = useAuth()
+  const navigate = useNavigate()
   const [usuarios, setUsuarios] = useState<UserRecord[]>([])
   const [lojas, setLojas] = useState<Loja[]>([])
   const [isLoading, setIsLoading] = useState(true)
@@ -74,6 +79,18 @@ export default function Usuarios() {
   // Erros por campo
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [submitError, setSubmitError] = useState<string | null>(null)
+
+  // Editando o PRÓPRIO usuário logado: exige aviso + relogin se trocar e-mail/senha
+  const [editandoProprioUsuario, setEditandoProprioUsuario] = useState(false)
+  const isProprioUsuario = (u: UserRecord | null) =>
+    !!u && !!usuarioLogado && u.id === usuarioLogado.id
+  // Detecta se a edição do próprio usuário muda login (e-mail/username) ou senha
+  const propriaEdicaoMudaAcesso =
+    editandoProprioUsuario &&
+    editingUser &&
+    ((login.trim() || '').toLowerCase() !==
+      (editingUser.username || editingUser.email || '').toLowerCase() ||
+      !!senha)
 
   // Diálogo de Ativação / Desativação
   const [confirmToggleUser, setConfirmToggleUser] = useState<UserRecord | null>(null)
@@ -114,6 +131,7 @@ export default function Usuarios() {
 
   const abrirModalNovo = () => {
     setEditingUser(null)
+    setEditandoProprioUsuario(false)
     setNome('')
     setLogin('')
     setSenha('')
@@ -127,6 +145,7 @@ export default function Usuarios() {
 
   const abrirModalEditar = (u: UserRecord) => {
     setEditingUser(u)
+    setEditandoProprioUsuario(isProprioUsuario(u))
     setNome(u.name || '')
     setLogin(u.username || u.email || '')
     setSenha('') // Deixa vazio na edição (opcional)
@@ -213,6 +232,16 @@ export default function Usuarios() {
           title: 'Usuário atualizado',
           description: `Os dados de "${nome.trim()}" foram salvos.`,
         })
+        // Editou o PRÓPRIO usuário trocando login ou senha: o PocketBase
+        // invalida o token da sessão atual. Encerramos a sessão aqui mesmo e
+        // mandamos para o login com um aviso claro, em vez de deixar todas as
+        // chamadas falharem com 401.
+        if (propriaEdicaoMudaAcesso) {
+          setIsModalOpen(false)
+          logout()
+          navigate('/login?dados=alterados', { replace: true })
+          return
+        }
       } else {
         await criarUsuario({
           name: nome.trim(),
@@ -501,6 +530,27 @@ export default function Usuarios() {
               Preencha os dados do colaborador. Não existe auto-cadastro.
             </DialogDescription>
           </DialogHeader>
+
+          {/* Aviso quando o gestor edita o PRÓPRIO usuário logado */}
+          {editandoProprioUsuario && (
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 flex items-start gap-2 text-amber-800 text-xs">
+              <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+              <span>
+                <strong>Você está editando o seu próprio usuário.</strong> Se trocar o e-mail
+                (login) ou a senha, a sessão atual será encerrada imediatamente após salvar e você
+                precisará entrar novamente com os novos dados.
+              </span>
+            </div>
+          )}
+          {propriaEdicaoMudaAcesso && (
+            <div className="p-3 rounded-xl bg-red-50 border border-red-200 flex items-start gap-2 text-red-700 text-xs">
+              <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+              <span>
+                <strong>Você alterou seu login ou senha.</strong> Ao salvar, será desconectado agora
+                e precisará entrar novamente com os novos dados.
+              </span>
+            </div>
+          )}
 
           {submitError && (
             <div className="p-3 rounded-xl bg-red-50 border border-red-200 flex items-start gap-2 text-red-700 text-xs">

@@ -1,20 +1,31 @@
 import React, { useState } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate, Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
 import { ShieldCheck, Lock, User, AlertCircle, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
+const MENSAGENS = {
+  sessaoExpirada: 'Sua sessão expirou. Entre novamente para continuar.',
+  dadosAlterados:
+    'Seus dados de acesso foram alterados. Entre novamente com o novo e-mail/usuário e senha.',
+}
+
 export default function Login() {
   const { login } = useAuth()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
 
   const [identity, setIdentity] = useState('')
   const [password, setPassword] = useState('')
   const [isLoading, setIsLoading] = useState(false)
-  const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<{ identity?: string; password?: string }>({})
+  const [errorMessage, setErrorMessage] = useState<string | null>(() => {
+    if (searchParams.get('sessao') === 'expirada') return MENSAGENS.sessaoExpirada
+    if (searchParams.get('dados') === 'alterados') return MENSAGENS.dadosAlterados
+    return null
+  })
 
   const validate = () => {
     const errors: { identity?: string; password?: string } = {}

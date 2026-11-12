@@ -162,7 +162,7 @@ export default function Layout() {
             className="w-full mt-3 text-white/70 hover:text-white hover:bg-white/10 justify-start gap-2 h-10 px-3 rounded-xl"
           >
             <LogOut className="w-4 h-4" />
-            <span className="text-xs font-medium">Sair do sistema</span>
+            <span className="text-xs font-medium">Sair</span>
           </Button>
           {/* Versão atual da aplicação */}
           <div className="mt-2 text-center text-[10px] text-white/40 font-mono">v0.0.49</div>
@@ -329,6 +329,19 @@ export default function Layout() {
               </NavLink>
             )
           })}
+
+          {/* Botão Sair: limpa a sessão e volta ao login, para TODOS os papéis */}
+          <button
+            onClick={() => {
+              logout()
+              navigate('/login', { replace: true })
+            }}
+            className="flex flex-col items-center justify-center min-w-[56px] min-h-[56px] py-1 px-2 rounded-xl transition-all press-pop text-[#5B6675] hover:text-red-600"
+            aria-label="Sair do sistema"
+          >
+            <LogOut className="w-5 h-5" />
+            <span className="text-[11px] mt-1 font-medium">Sair</span>
+          </button>
         </nav>
       </div>
     </div>
