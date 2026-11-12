@@ -1,7 +1,7 @@
 import type { UserRecord } from '@/types/database'
 
 export type SituacaoEntrega = 'aguardando' | 'confirmada' | 'cancelada'
-export type PapelDestino = 'motorista' | 'financeiro' | 'gestor'
+export type PapelDestino = 'caixa' | 'motorista' | 'financeiro' | 'gestor'
 export type ResultadoItem = 'recebido' | 'recusado'
 export type OpcaoRecusa = 'nao_veio' | 'lacre_violado' | 'lacre_diferente' | 'danificado' | 'outro'
 

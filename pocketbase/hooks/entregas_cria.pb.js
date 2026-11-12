@@ -2,14 +2,12 @@
  * Endpoint customizado: POST /backend/v1/entregas
  * Cria uma entrega com PIN do remetente e validações estritas de negócio.
  *
- * Regras:
+ * Regras (entrega flexível):
  * - Autenticado
  * - O usuário deve ter PIN configurado e o PIN informado deve bater
- * - Papel de origem deve ter um próximo papel válido:
- *     - caixa -> motorista
- *     - motorista -> financeiro
- *     - financeiro -> gestor
- * - O recebedor deve existir, estar ativo e possuir exatamente o próximo papel do caminho
+ * - O recebedor pode ser QUALQUER usuário ativo da mesma empresa (cliente_id),
+ *   de qualquer perfil (inclusive caixa) — a entrega pode pular etapas do caminho.
+ *   Não é permitido entregar para si mesmo nem para o perfil master.
  * - Lista de volumes obrigatória e NÃO VAZIA (mínimo 1 volume)
  * - Todos os volumes devem:
  *     - existir
@@ -59,25 +57,13 @@ routerAdd('POST', '/backend/v1/entregas', (e) => {
       return jsonErro(400, 'Selecione ao menos um volume válido para criar a entrega.')
     }
 
-    // 3. Validação do papel e fluxo de custódia
-    const papelOrigem = authUser.getString('role')
-    const fluxoPermitido = {
-      caixa: 'motorista',
-      motorista: 'financeiro',
-      financeiro: 'gestor',
-    }
-    const proximoPapelEsperado = fluxoPermitido[papelOrigem]
-
-    if (!proximoPapelEsperado) {
-      return jsonErro(
-        400,
-        'Seu perfil (' + papelOrigem + ') não possui permissão para iniciar entregas de custódia.',
-      )
-    }
-
-    // 4. Validação do destinatário
+    // 3. Validação do destinatário — ANY usuário ativo da mesma empresa
     if (!recebedorId) {
       return jsonErro(400, 'Selecione o usuário destinatário da entrega.')
+    }
+
+    if (recebedorId === authUser.id) {
+      return jsonErro(400, 'Não é possível entregar para você mesmo.')
     }
 
     let recebedor
@@ -97,15 +83,8 @@ routerAdd('POST', '/backend/v1/entregas', (e) => {
     }
 
     const papelDestinatario = recebedor.getString('role')
-    if (papelDestinatario !== proximoPapelEsperado) {
-      return jsonErro(
-        400,
-        'O destinatário deve ter o perfil de ' +
-          proximoPapelEsperado +
-          '. O usuário selecionado possui perfil de ' +
-          papelDestinatario +
-          '.',
-      )
+    if (papelDestinatario === 'master') {
+      return jsonErro(400, 'Não é possível entregar para o administrador do sistema.')
     }
 
     // 5. Validação dos volumes (pertencem ao usuário e estão livres)
@@ -181,7 +160,7 @@ routerAdd('POST', '/backend/v1/entregas', (e) => {
       entrega.set('numero', proximoNumero)
       entrega.set('entregou_por', authUser.id)
       entrega.set('recebeu_por', recebedor.id)
-      entrega.set('papel_destino', proximoPapelEsperado)
+      entrega.set('papel_destino', papelDestinatario)
       entrega.set('situacao', 'aguardando')
       entrega.set('enviado_em', agora)
       if (clienteId) {
@@ -238,7 +217,7 @@ routerAdd('POST', '/backend/v1/entregas', (e) => {
             ' enviada para ' +
             recebedor.getString('name') +
             ' (' +
-            proximoPapelEsperado +
+            papelDestinatario +
             ') com ' +
             volsIdsArray.length +
             ' volume(s)',

@@ -111,8 +111,10 @@ routerAdd('POST', '/backend/v1/entregas/{id}/confirmar', (e) => {
     }
 
     // 7. Mapeamento de situação do volume conforme o papel de destino
+    //    (entrega flexível: o caminho pode pular etapas — qualquer papel é válido,
+    //    inclusive 'caixa', que volta o volume para a loja como 'na_loja')
     const papelDestino = entrega.getString('papel_destino')
-    let proximaSituacaoVolume = 'com_motorista'
+    let proximaSituacaoVolume = 'na_loja'
     if (papelDestino === 'motorista') {
       proximaSituacaoVolume = 'com_motorista'
     } else if (papelDestino === 'financeiro') {

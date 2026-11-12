@@ -97,6 +97,7 @@ export function gerarPdfComprovante(dados: DadosComprovantePdf): jsPDF {
   doc.setFontSize(10)
   doc.setTextColor(28, 36, 48)
   const destinos: Record<string, string> = {
+    caixa: 'Caixa',
     motorista: 'Motorista',
     financeiro: 'Financeiro',
     gestor: 'Gestor',
