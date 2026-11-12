@@ -21,7 +21,7 @@ routerAdd(
     const usuarios = $app.findRecordsByFilter(
       'users',
       "cliente_id = {:clienteId} && ativo = true && id != {:authId} && role != 'master'",
-      'name asc',
+      '-created',
       500,
       0,
       { clienteId: clienteId, authId: auth.id },
