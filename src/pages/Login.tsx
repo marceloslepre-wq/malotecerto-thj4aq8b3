@@ -5,6 +5,7 @@ import { ShieldCheck, Lock, User, AlertCircle, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { BotaoInstalarApp } from '@/components/InstalarApp'
 
 const MENSAGENS = {
   sessaoExpirada: 'Sua sessão expirou. Entre novamente para continuar.',
@@ -176,6 +177,11 @@ export default function Login() {
               </Button>
             </div>
           </form>
+
+          {/* Instalar como aplicativo (PWA) */}
+          <div className="mt-4">
+            <BotaoInstalarApp variante="destaque" />
+          </div>
 
           {/* Aviso informativo */}
           <div className="mt-6 pt-5 border-t border-slate-100 text-center">

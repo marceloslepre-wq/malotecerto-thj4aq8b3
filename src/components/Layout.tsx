@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
 import ErrorBoundary from './ErrorBoundary'
+import { BotaoInstalarApp } from '@/components/InstalarApp'
 import {
   Home,
   Store,
@@ -19,6 +20,7 @@ import {
   Settings,
   BarChart3,
   Building,
+  ChevronDown,
 } from 'lucide-react'
 import { ID_EMPRESA_MAE } from '@/services/empresas'
 import { cn } from '@/lib/utils'
@@ -32,8 +34,42 @@ export default function Layout() {
   const navigate = useNavigate()
   const location = useLocation()
   const [isScrolled, setIsScrolled] = useState(false)
+  const [menuUsuarioAberto, setMenuUsuarioAberto] = useState(false)
+  const refMenuUsuario = useRef<HTMLDivElement>(null)
   const { receberPendentes, entregarProntos } = useContadoresOperacionais(user)
   const { naoLidos: alertasNaoLidos } = useAlertasGestor(user)
+
+  // Fecha o menu do usuário ao clicar fora, trocar de rota ou pressionar Esc
+  useEffect(() => {
+    if (!menuUsuarioAberto) return
+    const aoClicarFora = (e: MouseEvent) => {
+      if (refMenuUsuario.current && !refMenuUsuario.current.contains(e.target as Node)) {
+        setMenuUsuarioAberto(false)
+      }
+    }
+    const aoTocarFora = (e: TouchEvent) => {
+      if (refMenuUsuario.current && !refMenuUsuario.current.contains(e.target as Node)) {
+        setMenuUsuarioAberto(false)
+      }
+    }
+    const aoEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuUsuarioAberto(false)
+    }
+    document.addEventListener('mousedown', aoClicarFora)
+    document.addEventListener('touchstart', aoTocarFora)
+    document.addEventListener('keydown', aoEsc)
+    return () => {
+      document.removeEventListener('mousedown', aoClicarFora)
+      document.removeEventListener('touchstart', aoTocarFora)
+      document.removeEventListener('keydown', aoEsc)
+    }
+  }, [menuUsuarioAberto])
+
+  const sair = () => {
+    setMenuUsuarioAberto(false)
+    logout()
+    navigate('/login', { replace: true })
+  }
 
   useEffect(() => {
     const handleScroll = () => {
@@ -156,10 +192,11 @@ export default function Layout() {
             </div>
           </div>
 
+          <BotaoInstalarApp variante="menu" className="mt-3" />
           <Button
             variant="ghost"
             onClick={logout}
-            className="w-full mt-3 text-white/70 hover:text-white hover:bg-white/10 justify-start gap-2 h-10 px-3 rounded-xl"
+            className="w-full mt-1 text-white/70 hover:text-white hover:bg-white/10 justify-start gap-2 h-10 px-3 rounded-xl"
           >
             <LogOut className="w-4 h-4" />
             <span className="text-xs font-medium">Sair</span>
@@ -247,23 +284,66 @@ export default function Layout() {
                 </span>
               </button>
             )}
-            <button
-              onClick={() => navigate('/perfil')}
-              className="flex items-center gap-2 p-1.5 rounded-full hover:bg-black/5 transition-colors press-pop"
-              title="Meu perfil"
-            >
-              <div className="w-9 h-9 rounded-full bg-[#173A5F] text-white flex items-center justify-center font-bold text-sm shadow-sm ring-2 ring-white">
-                {user.name?.charAt(0)?.toUpperCase() || 'U'}
-              </div>
-              <div className="hidden sm:block text-left pr-1">
-                <p className="text-xs font-semibold text-[#1C2430] leading-tight truncate max-w-[120px]">
-                  {user.name}
-                </p>
-                <p className="text-[11px] text-[#5B6675] leading-tight capitalize">
-                  {rotuloPapel(user.role)}
-                </p>
-              </div>
-            </button>
+            {/* Menu do usuário: avatar + nome + perfil; abre dropdown com Sair (todos os papéis) */}
+            <div className="relative" ref={refMenuUsuario}>
+              <button
+                onClick={() => setMenuUsuarioAberto((aberto) => !aberto)}
+                aria-expanded={menuUsuarioAberto}
+                aria-haspopup="menu"
+                className="flex items-center gap-2 p-1.5 rounded-full hover:bg-black/5 transition-colors press-pop"
+                title="Meu perfil e sair"
+              >
+                <div className="w-9 h-9 rounded-full bg-[#173A5F] text-white flex items-center justify-center font-bold text-sm shadow-sm ring-2 ring-white">
+                  {user.name?.charAt(0)?.toUpperCase() || 'U'}
+                </div>
+                <div className="hidden sm:block text-left pr-1">
+                  <p className="text-xs font-semibold text-[#1C2430] leading-tight truncate max-w-[120px]">
+                    {user.name}
+                  </p>
+                  <p className="text-[11px] text-[#5B6675] leading-tight capitalize">
+                    {rotuloPapel(user.role)}
+                  </p>
+                </div>
+                <ChevronDown
+                  className={cn(
+                    'hidden sm:block w-4 h-4 text-[#5B6675] transition-transform',
+                    menuUsuarioAberto && 'rotate-180',
+                  )}
+                />
+              </button>
+
+              {menuUsuarioAberto && (
+                <div
+                  role="menu"
+                  className="absolute right-0 top-[calc(100%+8px)] w-60 rounded-2xl border border-black/10 bg-white shadow-xl overflow-hidden z-50"
+                >
+                  {/* Cabeçalho com nome + e-mail */}
+                  <div className="px-4 py-3 bg-[#F4F2ED] border-b border-black/5">
+                    <p className="text-sm font-bold text-[#1C2430] truncate">{user.name}</p>
+                    <p className="text-xs text-[#5B6675] truncate">{user.email}</p>
+                  </div>
+                  <button
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuUsuarioAberto(false)
+                      navigate('/perfil')
+                    }}
+                    className="w-full flex items-center gap-3 px-4 py-3 text-sm font-medium text-[#1C2430] hover:bg-black/5 transition-colors"
+                  >
+                    <User className="w-4 h-4 text-[#5B6675]" />
+                    Meu perfil
+                  </button>
+                  <button
+                    role="menuitem"
+                    onClick={sair}
+                    className="w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-red-600 hover:bg-red-50 transition-colors border-t border-black/5"
+                  >
+                    <LogOut className="w-4 h-4" />
+                    Sair
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </header>
 

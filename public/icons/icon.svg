@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- Ícone do app: escudo em fundo laranja (identidade visual do Controle de Envelopes) -->
+  <rect width="512" height="512" rx="96" fill="#E4572E"/>
+  <path d="M256 96l128 48v112c0 88-54 145-128 160-74-15-128-72-128-160V144l128-48z" fill="#173A5F" stroke="#FFFFFF" stroke-width="16" stroke-linejoin="round"/>
+  <path d="M200 258l40 40 76-84" fill="none" stroke="#FFFFFF" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

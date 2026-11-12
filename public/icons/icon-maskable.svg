@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- Ícone maskable: arte central dentro da zona segura (círculo de raio 160 em 512) -->
+  <rect width="512" height="512" fill="#E4572E"/>
+  <path d="M256 128l96 36v84c0 66-40 109-96 120-56-11-96-54-96-120v-84l96-36z" fill="#173A5F" stroke="#FFFFFF" stroke-width="12" stroke-linejoin="round"/>
+  <path d="M218 256l30 30 56-62" fill="none" stroke="#FFFFFF" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
