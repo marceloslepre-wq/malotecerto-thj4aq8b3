@@ -306,7 +306,20 @@ export default function Usuarios() {
           setSubmitError('Não foi possível salvar o usuário. Verifique os dados e tente novamente.')
         }
       } else {
-        setSubmitError(msg || 'Erro ao salvar o usuário.')
+        // Última linha de defesa: erros genéricos do PocketBase ("Failed to
+        // create record.") não dizem nada ao usuário — trocamos por texto
+        // amigável em pt-BR, com pista sobre a causa mais comum.
+        const msgNormalizada = msg.toLowerCase()
+        if (
+          msgNormalizada.includes('failed to create') ||
+          msgNormalizada.includes('failed to update')
+        ) {
+          setSubmitError(
+            'Não foi possível salvar o usuário. Verifique se o e-mail ou nome de usuário já não está cadastrado e tente novamente.',
+          )
+        } else {
+          setSubmitError(msg || 'Erro ao salvar o usuário.')
+        }
       }
     } finally {
       setIsSubmitting(false)

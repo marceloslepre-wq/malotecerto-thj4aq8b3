@@ -52,10 +52,11 @@ export async function criarUsuario(dados: CriarUsuarioInput): Promise<UserRecord
     payload.passwordConfirm = dados.passwordConfirm || dados.password
   }
 
+  // Envia loja apenas quando o papel é caixa com loja escolhida: string vazia
+  // em campo relation faz o PocketBase recusar o cadastro ("Failed to create
+  // record."). Omitir o campo deixa o valor vazio do mesmo jeito.
   if (dados.role === 'caixa' && dados.loja) {
     payload.loja = dados.loja
-  } else {
-    payload.loja = ''
   }
 
   return await pb.collection('users').create<UserRecord>(payload)
