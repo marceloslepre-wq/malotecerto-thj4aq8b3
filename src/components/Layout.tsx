@@ -202,7 +202,7 @@ export default function Layout() {
             <span className="text-xs font-medium">Sair</span>
           </Button>
           {/* Versão atual da aplicação */}
-          <div className="mt-2 text-center text-[10px] text-white/40 font-mono">v0.0.57</div>
+          <div className="mt-2 text-center text-[10px] text-white/40 font-mono">v0.0.62</div>
         </div>
       </aside>
 
@@ -368,7 +368,7 @@ export default function Layout() {
           </ErrorBoundary>
           {/* Rodapé da aplicação com versão atual */}
           <footer className="mt-8 text-center text-[11px] text-[#5B6675]/80 font-mono">
-            Controle de Envelopes v0.0.57
+            Controle de Envelopes v0.0.62
           </footer>
         </main>
 
