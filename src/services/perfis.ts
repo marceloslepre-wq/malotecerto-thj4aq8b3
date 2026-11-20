@@ -182,3 +182,18 @@ export function slugDeNome(nome: string): string {
     .replace(/^_+|_+$/g, '')
     .slice(0, 80)
 }
+
+/** Cria um perfil novo (customizado) para a empresa do gestor logado. */
+export async function criarPerfil(dados: SalvarPerfilInput): Promise<void> {
+  await salvarPerfil('criar', dados)
+}
+
+/** Edita um perfil existente (nome/descrição/permissões). */
+export async function atualizarPerfil(id: string, dados: SalvarPerfilInput): Promise<void> {
+  await salvarPerfil('editar', { ...dados, id })
+}
+
+/** Desativa (ou reativa) um perfil — perfis de sistema são protegidos no backend. */
+export async function alternarAtivoPerfil(id: string, ativoAtual: boolean): Promise<void> {
+  await salvarPerfil(ativoAtual ? 'desativar' : 'ativar', { nome: '', permissoes: [], id })
+}

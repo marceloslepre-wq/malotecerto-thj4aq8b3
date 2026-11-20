@@ -12,6 +12,8 @@ interface ProtectedRouteProps {
   permitirApenasGestor?: boolean
   /** Acesso exclusivo do papel master (dono do SaaS). */
   permitirApenasMaster?: boolean
+  /** Somente o papel gestor da empresa mãe (SaaS matriz: Empresas, Licenças). */
+  permitirApenasGestorEmpresaMae?: boolean
   /**
    * Cheque novo por permissão de tela (colecao perfis): libera a rota quando a
    * tela está no JSON de permissões do perfil do usuário. Papéis clássicos
@@ -25,6 +27,7 @@ export function ProtectedRoute({
   permitirApenas,
   permitirApenasGestor,
   permitirApenasMaster,
+  permitirApenasGestorEmpresaMae,
   tela,
 }: ProtectedRouteProps) {
   const { user, isAuthenticated, isLoading } = useAuth()
@@ -58,8 +61,14 @@ export function ProtectedRoute({
   if (permitirApenasGestor && (user.role !== 'gestor' || user.cliente_id !== ID_EMPRESA_MAE)) {
     return <Navigate to="/inicio" replace />
   }
+  if (
+    permitirApenasGestorEmpresaMae &&
+    (user.role !== 'gestor' || user.cliente_id !== ID_EMPRESA_MAE)
+  ) {
+    return <Navigate to="/inicio" replace />
+  }
   if (permitirApenasMaster && user.role !== 'master') {
-    return <Navigate to={user.role === 'master' ? '/master' : '/inicio'} replace />
+    return <Navigate to="/inicio" replace />
   }
 
   // Cheque por permissão de tela (perfis customizados). Papéis clássicos

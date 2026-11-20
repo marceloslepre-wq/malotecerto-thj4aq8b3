@@ -11,7 +11,7 @@ import {
   Loader2,
   Store,
   KeyRound,
-  ShieldAlert,
+  ShieldCheck,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -439,7 +439,7 @@ export default function Usuarios() {
         </TabsContent>
 
         <TabsContent value="perfis" className="mt-5">
-          <PerfisManager />
+          <PerfisManager aoPerfilSalvo={carregarDados} />
         </TabsContent>
       </Tabs>
     </div>
@@ -745,7 +745,7 @@ export default function Usuarios() {
                 <Select
                   value={papel}
                   onValueChange={(val) => {
-                    setPapel(val)
+                    setPapel(val as typeof papel)
                     if (fieldErrors.papel) setFieldErrors((prev) => ({ ...prev, papel: '' }))
                     if (val !== 'caixa' && fieldErrors.lojaId) {
                       setFieldErrors((prev) => ({ ...prev, lojaId: '' }))

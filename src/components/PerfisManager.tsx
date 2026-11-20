@@ -29,11 +29,11 @@ import {
   listarPerfis,
   criarPerfil,
   atualizarPerfil,
+  alternarAtivoPerfil,
   type PerfilRecord,
   type TelaPermissao,
   TELAS_PERMISSAO,
   ROTULOS_TELAS,
-  slugDeNome,
 } from '@/services/perfis'
 import { formatarData } from '@/lib/formatters'
 import { getErrorMessage } from '@/lib/pocketbase/errors'
@@ -43,7 +43,7 @@ interface Props {
   aoPerfilSalvo?: () => void
 }
 
-const TELAS_DISPONIVEIS = TELAS_PERMISSAO.filter((t) => t !== 'inicio' && t !== 'perfil')
+const TELAS_DISPONIVEIS = TELAS_PERMISSAO.filter((t) => t.tela !== 'inicio' && t.tela !== 'perfil')
 
 export default function PerfisManager({ aoPerfilSalvo }: Props) {
   const [perfis, setPerfis] = useState<PerfilRecord[]>([])
@@ -86,7 +86,7 @@ export default function PerfisManager({ aoPerfilSalvo }: Props) {
     setEditando(p)
     setNome(p.nome)
     setDescricao(p.descricao || '')
-    setPermissoes(Array.isArray(p.permissoes) ? p.permissoes : [])
+    setPermissoes((p.permissoes ?? []) as TelaPermissao[])
     setModalAberto(true)
   }
 
@@ -134,7 +134,7 @@ export default function PerfisManager({ aoPerfilSalvo }: Props) {
 
   const alternarAtivo = async (p: PerfilRecord) => {
     try {
-      await atualizarPerfil(p.id, { ativo: !p.ativo })
+      await alternarAtivoPerfil(p.id, !!p.ativo)
       toast({
         title: !p.ativo ? 'Perfil reativado' : 'Perfil desativado',
         description: !p.ativo
@@ -197,7 +197,7 @@ export default function PerfisManager({ aoPerfilSalvo }: Props) {
               </div>
 
               <div className="flex flex-wrap gap-1">
-                {p.permissoes?.length ? (
+                {(p.permissoes ?? []).length && Array.isArray(p.permissoes) ? (
                   p.permissoes.map((t) => (
                     <span
                       key={t}
@@ -315,14 +315,14 @@ export default function PerfisManager({ aoPerfilSalvo }: Props) {
                 Telas permitidas
               </Label>
               <div className="space-y-1.5">
-                {TELAS_PERMISSAO.map((tela) => {
+                {TELAS_PERMISSAO.map(({ tela, rotulo }) => {
                   const sempre = tela === 'inicio' || tela === 'perfil'
                   return (
                     <div
                       key={tela}
                       className="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50/50"
                     >
-                      <span className="text-sm text-[#1C2430]">{ROTULOS_TELAS[tela] ?? tela}</span>
+                      <span className="text-sm text-[#1C2430]">{rotulo}</span>
                       {sempre || editando?.sistema ? (
                         <span className="text-xs text-slate-400">
                           {sempre ? 'sempre' : 'padrão'}
