@@ -54,6 +54,8 @@ export interface DestinatarioEntrega {
   id: string
   name: string
   role: string
+  /** Nome do perfil vinculado (exibição "Nome — Perfil"); vazio usa o role. */
+  perfil?: string
   loja?: {
     id: string
     nome: string

@@ -64,6 +64,7 @@ export const PAPEIS_USUARIO = {
   caixa: 'Caixa',
   motorista: 'Motorista',
   financeiro: 'Financeiro',
+  custom: 'Perfil personalizado',
 } as const
 
 export type PapelUsuario = keyof typeof PAPEIS_USUARIO

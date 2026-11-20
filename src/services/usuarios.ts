@@ -6,7 +6,7 @@ export async function listarUsuarios(filtroPapel?: string): Promise<UserRecord[]
   const records = await pb.collection('users').getFullList<UserRecord>({
     filter,
     sort: 'name',
-    expand: 'loja',
+    expand: 'loja,perfil',
   })
 
   // Guarda de sanidade: PocketBase devolve 200 com lista VAZIA quando a
@@ -24,7 +24,7 @@ export async function listarUsuarios(filtroPapel?: string): Promise<UserRecord[]
 
 export async function buscarUsuarioPorId(id: string): Promise<UserRecord> {
   return await pb.collection('users').getOne<UserRecord>(id, {
-    expand: 'loja',
+    expand: 'loja,perfil',
   })
 }
 
@@ -33,7 +33,9 @@ export interface CriarUsuarioInput {
   login: string
   password?: string
   passwordConfirm?: string
-  role: 'caixa' | 'motorista' | 'financeiro' | 'gestor'
+  role: 'caixa' | 'motorista' | 'financeiro' | 'gestor' | 'custom'
+  /** Relation com a coleção perfis — obrigatória quando role = "custom". */
+  perfil?: string
   loja?: string
   pin: string
   ativo?: boolean
@@ -70,6 +72,13 @@ export async function criarUsuario(dados: CriarUsuarioInput): Promise<UserRecord
     payload.loja = dados.loja
   }
 
+  // Relation perfil: só vai quando o papel é "custom" (perfis de sistema
+  // derivam as permissões do próprio role; hook perfis_sync_role mantém a
+  // coerência). Relation nunca vai como string vazia — omitir o campo.
+  if (dados.role === 'custom' && dados.perfil) {
+    payload.perfil = dados.perfil
+  }
+
   return await pb.collection('users').create<UserRecord>(payload)
 }
 
@@ -78,7 +87,9 @@ export interface AtualizarUsuarioInput {
   login?: string
   password?: string
   passwordConfirm?: string
-  role?: 'caixa' | 'motorista' | 'financeiro' | 'gestor'
+  role?: 'caixa' | 'motorista' | 'financeiro' | 'gestor' | 'custom'
+  /** Relation com a coleção perfis — usada quando role = "custom". */
+  perfil?: string
   loja?: string
   pin?: string
   ativo?: boolean
@@ -131,6 +142,13 @@ function montarPayloadEdicao(dados: AtualizarUsuarioInput): Record<string, unkno
   if (dados.role !== undefined) {
     payload.role = dados.role
     payload.loja = lojaNormalizada
+    // Papel custom exige o perfil escolhido; ao voltar para um papel clássico
+    // limpamos a relation (string vazia é aceita em UPDATE pelo PocketBase).
+    if (dados.role === 'custom' && dados.perfil) {
+      payload.perfil = dados.perfil
+    } else if (dados.role !== 'custom') {
+      payload.perfil = ''
+    }
   } else if (dados.loja !== undefined) {
     payload.loja = dados.loja
   }

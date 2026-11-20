@@ -53,18 +53,28 @@ export interface Loja {
   updated: string
 }
 
+export type PapelUsuarioRecord =
+  | 'caixa'
+  | 'motorista'
+  | 'financeiro'
+  | 'gestor'
+  | 'master'
+  | 'custom'
+
 export interface UserRecord {
   id: string
   email: string
   username?: string
   name: string
   avatar?: string
-  role: 'caixa' | 'motorista' | 'financeiro' | 'gestor' | 'master'
+  role: PapelUsuarioRecord
+  perfil?: string
   loja?: string
   cliente_id?: string
   expand?: {
     loja?: Loja
     cliente_id?: Empresa
+    perfil?: import('@/services/perfis').PerfilRecord
   }
   pin: string
   ativo: boolean

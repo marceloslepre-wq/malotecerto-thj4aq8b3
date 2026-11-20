@@ -25,6 +25,7 @@ import {
 import { ID_EMPRESA_MAE } from '@/services/empresas'
 import { cn } from '@/lib/utils'
 import { rotuloPapel } from '@/lib/formatters'
+import { usuarioPodeAcessar, type TelaPermissao } from '@/services/perfis'
 import { Button } from '@/components/ui/button'
 import { useContadoresOperacionais } from '@/hooks/useContadoresOperacionais'
 import { useAlertasGestor } from '@/hooks/useAlertasGestor'
@@ -89,43 +90,147 @@ export default function Layout() {
 
   const isGestor = user.role === 'gestor'
   const isGestorEmpresaMae = isGestor && user.cliente_id === ID_EMPRESA_MAE
+  const isCustom = user.role === 'custom'
   const isCaixa = user.role === 'caixa'
-  const podeEntregar = ['caixa', 'motorista', 'financeiro'].includes(user.role)
-  const podeReceber = ['motorista', 'financeiro', 'gestor', 'caixa'].includes(user.role)
+
+  // Permissões de tela do perfil (coleção perfis): papel "custom" vê só o que
+  // o perfil libera; papéis clássicos mantêm as telas padrão do sistema.
+  const pode = (tela: TelaPermissao) => usuarioPodeAcessar(user, tela)
+  const podeEntregar = pode('entregar')
+  const podeReceber = pode('receber')
 
   // Itens de navegação de acordo com o papel com contadores padronizados
-  const navItems: { path: string; label: string; icon: typeof Home; badge?: number }[] = isGestor
+  const navItemsBase: {
+    path: string
+    label: string
+    icon: typeof Home
+    badge?: number
+    tela: TelaPermissao
+  }[] = isGestor
     ? [
-        { path: '/inicio', label: 'Início', icon: Home },
-        { path: '/alertas', label: 'Alertas', icon: Bell, badge: alertasNaoLidos },
-        { path: '/onde-estao-os-volumes', label: 'Onde estão os volumes', icon: ShieldCheck },
-        { path: '/gestor/entregas', label: 'Entregas', icon: Send },
-        { path: '/malotes', label: 'Malotes', icon: Briefcase },
-        { path: '/historico', label: 'Histórico', icon: FileText },
-        { path: '/relatorios', label: 'Relatórios', icon: BarChart3 },
-        { path: '/receber', label: 'Receber', icon: PackageCheck, badge: receberPendentes },
-        { path: '/meus-volumes', label: 'Meus volumes', icon: Package },
-        ...(isGestorEmpresaMae ? [{ path: '/empresas', label: 'Empresas', icon: Building }] : []),
-        { path: '/lojas', label: 'Lojas', icon: Store },
-        { path: '/usuarios', label: 'Usuários', icon: Users },
-        { path: '/configuracoes', label: 'Configurações', icon: Settings },
-        { path: '/perfil', label: 'Perfil', icon: User },
+        { path: '/inicio', label: 'Início', icon: Home, tela: 'inicio' },
+        { path: '/alertas', label: 'Alertas', icon: Bell, badge: alertasNaoLidos, tela: 'alertas' },
+        {
+          path: '/onde-estao-os-volumes',
+          label: 'Onde estão os volumes',
+          icon: ShieldCheck,
+          tela: 'onde_estao',
+        },
+        { path: '/gestor/entregas', label: 'Entregas', icon: Send, tela: 'entregas' },
+        { path: '/malotes', label: 'Malotes', icon: Briefcase, tela: 'malotes' },
+        { path: '/historico', label: 'Histórico', icon: FileText, tela: 'historico' },
+        { path: '/relatorios', label: 'Relatórios', icon: BarChart3, tela: 'relatorios' },
+        {
+          path: '/receber',
+          label: 'Receber',
+          icon: PackageCheck,
+          badge: receberPendentes,
+          tela: 'receber',
+        },
+        { path: '/meus-volumes', label: 'Meus volumes', icon: Package, tela: 'meus_volumes' },
+        ...(isGestorEmpresaMae
+          ? [
+              {
+                path: '/empresas',
+                label: 'Empresas',
+                icon: Building,
+                tela: 'usuarios' as TelaPermissao,
+              },
+            ]
+          : []),
+        { path: '/lojas', label: 'Lojas', icon: Store, tela: 'lojas' },
+        { path: '/usuarios', label: 'Usuários', icon: Users, tela: 'usuarios' },
+        { path: '/configuracoes', label: 'Configurações', icon: Settings, tela: 'configuracoes' },
+        { path: '/perfil', label: 'Perfil', icon: User, tela: 'perfil' },
       ]
     : isCaixa
       ? [
-          { path: '/inicio', label: 'Início', icon: Home },
-          { path: '/fechamento-novo', label: 'Fechamento', icon: PackagePlus },
-          { path: '/entregar', label: 'Entregar', icon: Send, badge: entregarProntos },
-          { path: '/meus-volumes', label: 'Meus volumes', icon: Package },
-          { path: '/perfil', label: 'Perfil', icon: User },
+          { path: '/inicio', label: 'Início', icon: Home, tela: 'inicio' },
+          { path: '/fechamento-novo', label: 'Fechamento', icon: PackagePlus, tela: 'fechamento' },
+          {
+            path: '/entregar',
+            label: 'Entregar',
+            icon: Send,
+            badge: entregarProntos,
+            tela: 'entregar',
+          },
+          { path: '/meus-volumes', label: 'Meus volumes', icon: Package, tela: 'meus_volumes' },
+          { path: '/perfil', label: 'Perfil', icon: User, tela: 'perfil' },
         ]
-      : [
-          { path: '/inicio', label: 'Início', icon: Home },
-          { path: '/entregar', label: 'Entregar', icon: Send, badge: entregarProntos },
-          { path: '/receber', label: 'Receber', icon: PackageCheck, badge: receberPendentes },
-          { path: '/meus-volumes', label: 'Meus volumes', icon: Package },
-          { path: '/perfil', label: 'Perfil', icon: User },
-        ]
+      : isCustom
+        ? [
+            // Perfil customizado: lista COMPLETA — o filtro por permissão
+            // (navItems = filter(pode)) decide o que realmente aparece.
+            { path: '/inicio', label: 'Início', icon: Home, tela: 'inicio' },
+            {
+              path: '/alertas',
+              label: 'Alertas',
+              icon: Bell,
+              badge: alertasNaoLidos,
+              tela: 'alertas',
+            },
+            {
+              path: '/onde-estao-os-volumes',
+              label: 'Onde estão os volumes',
+              icon: ShieldCheck,
+              tela: 'onde_estao',
+            },
+            { path: '/gestor/entregas', label: 'Entregas', icon: Send, tela: 'entregas' },
+            {
+              path: '/fechamento-novo',
+              label: 'Fechamento',
+              icon: PackagePlus,
+              tela: 'fechamento',
+            },
+            {
+              path: '/entregar',
+              label: 'Entregar',
+              icon: Send,
+              badge: entregarProntos,
+              tela: 'entregar',
+            },
+            {
+              path: '/receber',
+              label: 'Receber',
+              icon: PackageCheck,
+              badge: receberPendentes,
+              tela: 'receber',
+            },
+            { path: '/meus-volumes', label: 'Meus volumes', icon: Package, tela: 'meus_volumes' },
+            { path: '/malotes', label: 'Malotes', icon: Briefcase, tela: 'malotes' },
+            { path: '/historico', label: 'Histórico', icon: FileText, tela: 'historico' },
+            { path: '/relatorios', label: 'Relatórios', icon: BarChart3, tela: 'relatorios' },
+            { path: '/lojas', label: 'Lojas', icon: Store, tela: 'lojas' },
+            { path: '/usuarios', label: 'Usuários', icon: Users, tela: 'usuarios' },
+            {
+              path: '/configuracoes',
+              label: 'Configurações',
+              icon: Settings,
+              tela: 'configuracoes',
+            },
+            { path: '/perfil', label: 'Perfil', icon: User, tela: 'perfil' },
+          ]
+        : [
+            { path: '/inicio', label: 'Início', icon: Home, tela: 'inicio' },
+            {
+              path: '/entregar',
+              label: 'Entregar',
+              icon: Send,
+              badge: entregarProntos,
+              tela: 'entregar',
+            },
+            {
+              path: '/receber',
+              label: 'Receber',
+              icon: PackageCheck,
+              badge: receberPendentes,
+              tela: 'receber',
+            },
+            { path: '/meus-volumes', label: 'Meus volumes', icon: Package, tela: 'meus_volumes' },
+            { path: '/perfil', label: 'Perfil', icon: User, tela: 'perfil' },
+          ]
+
+  const navItems = navItemsBase.filter((item) => pode(item.tela))
 
   return (
     <div className="min-h-screen bg-[#F4F2ED] flex flex-col md:flex-row text-[#1C2430]">
@@ -202,7 +307,7 @@ export default function Layout() {
             <span className="text-xs font-medium">Sair</span>
           </Button>
           {/* Versão atual da aplicação */}
-          <div className="mt-2 text-center text-[10px] text-white/40 font-mono">v0.0.65</div>
+          <div className="mt-2 text-center text-[10px] text-white/40 font-mono">v0.0.68</div>
         </div>
       </aside>
 
@@ -368,24 +473,33 @@ export default function Layout() {
           </ErrorBoundary>
           {/* Rodapé da aplicação com versão atual */}
           <footer className="mt-8 text-center text-[11px] text-[#5B6675]/80 font-mono">
-            Controle de Envelopes v0.0.65
+            Controle de Envelopes v0.0.68
           </footer>
         </main>
 
         {/* BARRA DE NAVEGAÇÃO INFERIOR MOBILE (< 768px) */}
         <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-[#173A5F]/10 z-40 px-2 py-1 flex items-center justify-around shadow-[0_-4px_20px_rgba(23,58,95,0.06)] overflow-x-auto">
-          {(isGestor
-            ? [
-                { path: '/inicio', label: 'Início', icon: Home },
-                { path: '/alertas', label: 'Alertas', icon: Bell, badge: alertasNaoLidos },
-                { path: '/onde-estao-os-volumes', label: 'Volumes', icon: ShieldCheck },
-                ...(isGestorEmpresaMae
-                  ? [{ path: '/empresas', label: 'Empresas', icon: Building }]
-                  : []),
-                { path: '/configuracoes', label: 'Ajustes', icon: Settings },
-                { path: '/perfil', label: 'Perfil', icon: User },
-              ]
-            : navItems
+          {(isGestor || isCustom
+            ? navItems
+            : isCaixa
+              ? [
+                  { path: '/inicio', label: 'Início', icon: Home },
+                  { path: '/entregar', label: 'Entregar', icon: Send, badge: entregarProntos },
+                  { path: '/meus-volumes', label: 'Meus volumes', icon: Package },
+                  { path: '/perfil', label: 'Perfil', icon: User },
+                ]
+              : [
+                  { path: '/inicio', label: 'Início', icon: Home },
+                  { path: '/entregar', label: 'Entregar', icon: Send, badge: entregarProntos },
+                  {
+                    path: '/receber',
+                    label: 'Receber',
+                    icon: PackageCheck,
+                    badge: receberPendentes,
+                  },
+                  { path: '/meus-volumes', label: 'Meus volumes', icon: Package },
+                  { path: '/perfil', label: 'Perfil', icon: User },
+                ]
           ).map((item) => {
             const Icon = item.icon
             const isActive = location.pathname === item.path

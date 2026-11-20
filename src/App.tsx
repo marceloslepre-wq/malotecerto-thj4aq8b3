@@ -87,7 +87,10 @@ const App = () => (
             <Route
               path="/entregar"
               element={
-                <PapelPermitido papéis={['caixa', 'motorista', 'financeiro']}>
+                <PapelPermitido
+                  papéis={['caixa', 'motorista', 'financeiro', 'custom']}
+                  tela="entregar"
+                >
                   <EntregarVolumes />
                 </PapelPermitido>
               }
@@ -95,7 +98,10 @@ const App = () => (
             <Route
               path="/receber"
               element={
-                <PapelPermitido papéis={['motorista', 'financeiro', 'gestor']}>
+                <PapelPermitido
+                  papéis={['motorista', 'financeiro', 'gestor', 'custom']}
+                  tela="receber"
+                >
                   <ReceberVolumes />
                 </PapelPermitido>
               }
@@ -107,7 +113,8 @@ const App = () => (
               path="/fechamento-novo"
               element={
                 <PapelPermitido
-                  papéis={['caixa']}
+                  papéis={['caixa', 'custom']}
+                  tela="fechamento"
                   mensagemBloqueio="O cadastro de fechamento é feito pela Caixa. Como Gestor, você acompanha tudo em Início e em Meus volumes."
                 >
                   <FechamentoNovo />
@@ -115,11 +122,11 @@ const App = () => (
               }
             />
 
-            {/* Rotas exclusivas do Gestor */}
+            {/* Rotas exclusivas do Gestor (e perfis customizados com a permissão) */}
             <Route
               path="/alertas"
               element={
-                <ProtectedRoute permitirApenasGestor>
+                <ProtectedRoute permitirApenasGestor tela="alertas">
                   <AlertasGestor />
                 </ProtectedRoute>
               }
@@ -127,7 +134,7 @@ const App = () => (
             <Route
               path="/relatorios"
               element={
-                <ProtectedRoute permitirApenasGestor>
+                <ProtectedRoute permitirApenasGestor tela="relatorios">
                   <Relatorios />
                 </ProtectedRoute>
               }
@@ -135,7 +142,7 @@ const App = () => (
             <Route
               path="/configuracoes"
               element={
-                <ProtectedRoute permitirApenasGestor>
+                <ProtectedRoute permitirApenasGestor tela="configuracoes">
                   <ConfigPrazosGestor />
                 </ProtectedRoute>
               }
@@ -143,7 +150,7 @@ const App = () => (
             <Route
               path="/onde-estao-os-volumes"
               element={
-                <ProtectedRoute permitirApenasGestor>
+                <ProtectedRoute permitirApenasGestor tela="onde_estao">
                   <OndeEstaoOsVolumes />
                 </ProtectedRoute>
               }
@@ -151,7 +158,7 @@ const App = () => (
             <Route
               path="/gestor/entregas"
               element={
-                <ProtectedRoute permitirApenasGestor>
+                <ProtectedRoute permitirApenasGestor tela="entregas">
                   <EntregasGestor />
                 </ProtectedRoute>
               }
@@ -159,7 +166,7 @@ const App = () => (
             <Route
               path="/historico"
               element={
-                <ProtectedRoute permitirApenasGestor>
+                <ProtectedRoute permitirApenasGestor tela="historico">
                   <HistoricoGestor />
                 </ProtectedRoute>
               }
@@ -175,7 +182,7 @@ const App = () => (
             <Route
               path="/lojas"
               element={
-                <ProtectedRoute permitirApenasGestor>
+                <ProtectedRoute permitirApenasGestor tela="lojas">
                   <Lojas />
                 </ProtectedRoute>
               }
@@ -183,7 +190,7 @@ const App = () => (
             <Route
               path="/usuarios"
               element={
-                <ProtectedRoute permitirApenasGestor>
+                <ProtectedRoute permitirApenasGestor tela="usuarios">
                   <Usuarios />
                 </ProtectedRoute>
               }
@@ -191,7 +198,7 @@ const App = () => (
             <Route
               path="/malotes"
               element={
-                <ProtectedRoute permitirApenasGestor>
+                <ProtectedRoute permitirApenasGestor tela="malotes">
                   <Malotes />
                 </ProtectedRoute>
               }
