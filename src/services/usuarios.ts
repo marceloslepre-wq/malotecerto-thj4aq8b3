@@ -8,6 +8,17 @@ export async function listarUsuarios(filtroPapel?: string): Promise<UserRecord[]
     sort: 'name',
     expand: 'loja',
   })
+
+  // Guarda de sanidade: PocketBase devolve 200 com lista VAZIA quando a
+  // listRule falha para a sessão (ex.: token antigo tratado como anônimo).
+  // Nesse caso levantamos um erro real em vez de mostrar "Nenhum usuário
+  // encontrado" para quem tem 4 funcionários cadastrados.
+  const logado = pb.authStore.record as (UserRecord & { cliente_id?: string }) | null
+  if (logado && logado.role === 'gestor' && records.length === 0) {
+    throw new Error(
+      'A sessão expirou ou a permissão de listagem falhou. Saia e entre novamente para recarregar seu acesso.',
+    )
+  }
   return records
 }
 

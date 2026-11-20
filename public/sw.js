@@ -6,7 +6,7 @@
  *   mais domínios *.goskip.app e /backend/ /api/ /_/) — respostas de rede sempre vivas.
  * - Precache do shell na instalação; runtime cache (stale-while-revalidate) para assets.
  */
-const VERSAO_CACHE = 'controle-envelopes-v1'
+const VERSAO_CACHE = 'controle-envelopes-v3'
 const SHELL = [
   '/',
   '/index.html',
@@ -23,6 +23,11 @@ function ehRequisicaoDeApi(url) {
   if (host.includes('goskip.app')) return true // backend PocketBase (preview e produção)
   return false
 }
+
+self.addEventListener('message', (evento) => {
+  // Página pede ativação imediata da nova versão do SW
+  if (evento.data && evento.data.type === 'SKIP_WAITING') self.skipWaiting()
+})
 
 self.addEventListener('install', (evento) => {
   evento.waitUntil(
@@ -61,16 +66,19 @@ self.addEventListener('fetch', (evento) => {
   }
   if (ehRequisicaoDeApi(url)) return
 
-  // Navegações: rede primeiro, cai para o shell em cache quando offline
-  if (req.mode === 'navigate') {
+  // Nunca cachear o HTML/JS do próprio app em requisições de script/documento:
+  // o navegador pode servir um bundle antigo em vez do novo deploy.
+  if (req.mode === 'navigate' || req.destination === 'script' || req.destination === 'style') {
     evento.respondWith(
       fetch(req)
         .then((res) => {
-          const copia = res.clone()
-          caches
-            .open(VERSAO_CACHE)
-            .then((c) => c.put('/index.html', copia))
-            .catch(() => {})
+          if (res && res.ok && req.destination === 'document') {
+            const copia = res.clone()
+            caches
+              .open(VERSAO_CACHE)
+              .then((c) => c.put('/index.html', copia))
+              .catch(() => {})
+          }
           return res
         })
         .catch(() => caches.match('/index.html').then((r) => r || caches.match('/'))),
@@ -78,6 +86,7 @@ self.addEventListener('fetch', (evento) => {
     return
   }
 
+  // Navegações já tratadas acima (rede-primeiro, cache só como fallback offline)
   // Demais assets mesmos domínio: stale-while-revalidate
   evento.respondWith(
     caches.match(req).then((doCache) => {

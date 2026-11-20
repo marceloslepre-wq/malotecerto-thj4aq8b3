@@ -64,6 +64,9 @@ export default function Usuarios() {
   const [isLoading, setIsLoading] = useState(true)
   const [busca, setBusca] = useState('')
   const [filtroPapel, setFiltroPapel] = useState<string>('todos')
+  // Erro de carregamento (ex.: sessão expirada / 401) — distinto de "nenhum
+  // usuário encontrado": lista vazia silenciosa era confundida com falta de dados.
+  const [erroCarregamento, setErroCarregamento] = useState<string | null>(null)
 
   // Modal de Criação / Edição
   const [isModalOpen, setIsModalOpen] = useState(false)
@@ -104,11 +107,23 @@ export default function Usuarios() {
       ])
       setUsuarios(usersData)
       setLojas(lojasData)
+      setErroCarregamento(null)
     } catch (err) {
       console.error(err)
+      const msg = getErrorMessage(err)
+      // Sessão expirada detectada pela guarda do serviço: força o login de
+      // novo em vez de deixar a tela travada no erro.
+      if (msg.includes('sessão expirou') || msg.includes('Sessão expirou')) {
+        logout()
+        navigate('/login', { replace: true })
+        return
+      }
+      setErroCarregamento(
+        'Não foi possível carregar a lista de usuários. Verifique sua conexão e tente novamente.',
+      )
       toast({
         title: 'Erro ao carregar dados',
-        description: getErrorMessage(err),
+        description: msg,
         variant: 'destructive',
       })
     } finally {
@@ -426,6 +441,24 @@ export default function Usuarios() {
         <div className="py-12 flex flex-col items-center justify-center text-slate-500">
           <Loader2 className="w-8 h-8 animate-spin mb-2 text-[#173A5F]" />
           <p className="text-sm">Carregando usuários...</p>
+        </div>
+      ) : erroCarregamento ? (
+        <div className="bg-white rounded-2xl p-8 border border-red-200 text-center space-y-3">
+          <AlertCircle className="w-12 h-12 text-red-400 mx-auto" />
+          <h3 className="text-base font-semibold text-[#1C2430]">Erro ao carregar usuários</h3>
+          <p className="text-sm text-[#5B6675]">{erroCarregamento}</p>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setIsLoading(true)
+              setErroCarregamento(null)
+              carregarDados()
+            }}
+            className="h-10 px-4 rounded-xl text-[#173A5F] border-slate-200 hover:bg-slate-50 gap-1.5 font-medium"
+          >
+            Tentar novamente
+          </Button>
         </div>
       ) : usuariosFiltrados.length === 0 ? (
         <div className="bg-white rounded-2xl p-8 border border-slate-200 text-center space-y-3">

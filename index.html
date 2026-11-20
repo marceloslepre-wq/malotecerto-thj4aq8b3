@@ -19,6 +19,21 @@
       if ("serviceWorker" in navigator) {
         window.addEventListener("load", function () {
           navigator.serviceWorker.register("/sw.js").catch(function () {});
+          // Ao voltar para a aba, recarrega se uma nova versão do SW assumiu:
+          // evita o app continuar rodando código antigo (lista de usuários vazia)
+          // depois de um deploy novo.
+          var atualizando = false;
+          navigator.serviceWorker.addEventListener("controllerchange", function () {
+            if (atualizando) return;
+            atualizando = true;
+            window.location.reload();
+          });
+          // Detecta SW novo instalado à espera de ativação: ativa de imediato
+          navigator.serviceWorker.ready.then(function (reg) {
+            if (reg.waiting && navigator.serviceWorker.controller) {
+              reg.waiting.postMessage({ type: "SKIP_WAITING" });
+            }
+          });
         });
       }
     </script>

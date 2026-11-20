@@ -29,6 +29,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser(authData.record as unknown as UserRecord)
         setToken(authData.token)
       } else {
+        // Token expirado/ausente: limpa o authStore para o app não continuar
+        // enviando um token morto — o PocketBase responderia 200 com lista
+        // VAZIA em vez de 401, e telas ficariam em branco ("Nenhum usuário
+        // encontrado") sem nenhum erro visível.
+        pb.authStore.clear()
         setUser(null)
         setToken(null)
       }
@@ -40,6 +45,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setIsLoading(false)
     }
   }, [])
+
+  // Revalida a sessão quando a janela volta ao foco (app PWA fica aberto
+  // por dias; o token pode ter sido invalidado no servidor nesse tempo)
+  const revalidarSessao = useCallback(() => {
+    if (pb.authStore.isValid) refreshUser()
+  }, [refreshUser])
 
   useEffect(() => {
     // Escuta mudanças no authStore
@@ -54,10 +65,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setIsLoading(false)
     }
 
+    // Revalida a sessão a cada 10 min: o authStore "isValid" só olha a data de
+    // expiração gravada, não sabe que o token foi invalidado no servidor
+    // (troca de tokenKey em deploy). Sem isso, telas recebem 200 com lista
+    // vazia em vez de erro e ficam em branco.
+    const intervalo = setInterval(revalidarSessao, 10 * 60 * 1000)
+    window.addEventListener('focus', revalidarSessao)
+
     return () => {
       unsubscribe()
+      clearInterval(intervalo)
+      window.removeEventListener('focus', revalidarSessao)
     }
-  }, [refreshUser])
+  }, [refreshUser, revalidarSessao])
 
   const login = async (identity: string, password: string) => {
     try {
