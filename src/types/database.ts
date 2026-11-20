@@ -6,6 +6,8 @@ export interface Empresa {
   endereco?: string
   telefone?: string
   email?: string
+  /** Logomarca anexada (Configurações → Logomarca do programa). */
+  logomarca?: string
   ativo: boolean
   created: string
   updated: string

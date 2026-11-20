@@ -24,6 +24,7 @@ import { IdentificacaoVolume } from '@/components/IdentificacaoVolume'
 import { usePodeVerConteudo } from '@/lib/privacidade'
 import { buscarConteudosDosVolumes } from '@/services/volumeConteudo'
 import { gerarPdfComprovante, nomeArquivoComprovante } from '@/lib/comprovantePdf'
+import { useLogomarca } from '@/hooks/useLogomarca'
 import { useToast } from '@/hooks/use-toast'
 
 /** Comprovante completo da entrega — leitura e impressão. */
@@ -39,6 +40,7 @@ export default function EntregaComprovante() {
   // Valores reais por volume, lidos de volume_conteudo (Caixa/Gestor)
   const [valores, setValores] = useState<Record<string, number>>({})
   const [gerandoPdf, setGerandoPdf] = useState(false)
+  const { urlLogomarca } = useLogomarca()
   const { toast } = useToast()
 
   useEffect(() => {
@@ -127,6 +129,7 @@ export default function EntregaComprovante() {
       nomeRecebeu,
       valores,
       veConteudo,
+      urlLogomarca,
     })
 
   const recebidos = itens.filter((i) => i.resultado === 'recebido')
@@ -174,10 +177,10 @@ export default function EntregaComprovante() {
     return linhas.join('\n')
   }
 
-  const baixarPdf = () => {
+  const baixarPdf = async () => {
     try {
       setGerandoPdf(true)
-      const doc = gerarPdf()
+      const doc = await gerarPdf()
       doc.save(nomeArquivoComprovante(entrega))
     } catch (e) {
       console.error(e)
@@ -191,7 +194,7 @@ export default function EntregaComprovante() {
     const texto = textoComprovante()
     try {
       setGerandoPdf(true)
-      const doc = gerarPdf()
+      const doc = await gerarPdf()
       const blob = doc.output('blob')
       const arquivo = new File([blob], nomeArquivoComprovante(entrega), { type: 'application/pdf' })
       const nav = navigator as Navigator & {

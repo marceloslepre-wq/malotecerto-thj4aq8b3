@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf'
 import type * as XLSXTypes from 'xlsx'
+import { logomarcaParaPdf } from '@/services/logomarca'
 
 /**
  * Exportações dos relatórios do Gestor:
@@ -87,19 +88,27 @@ export async function exportarRelatorioPdf(opcoes: {
   linhas: (string | number)[][]
   /** Índices de linha com fundo destacado (ex.: a linha TOTAL). */
   indicesLinhaDestaque?: number[]
+  /** URL da logomarca anexada (Configurações); presente = usa no cabeçalho. */
+  urlLogomarca?: string | null
 }): Promise<void> {
   const { nomeArquivo, titulo, textoFiltro, colunas, larguras, alinharDireita, linhas } = opcoes
   const destaques = new Set(opcoes.indicesLinhaDestaque || [])
 
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
 
-  // --- Cabeçalho fixo (padrão comprovantePdf.ts)
+  // --- Cabeçalho fixo (padrão comprovantePdf.ts, com logomarca quando anexada)
+  const dataUrlLogo = opcoes.urlLogomarca ? await logomarcaParaPdf(opcoes.urlLogomarca) : null
   doc.setFillColor(AZUL[0], AZUL[1], AZUL[2])
   doc.rect(0, 0, 210, 26, 'F')
   doc.setTextColor(255, 255, 255)
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(15)
-  doc.text('Controle de Envelopes', MARGEM, 12)
+  if (dataUrlLogo) {
+    const formato = dataUrlLogo.startsWith('data:image/jpeg') ? 'JPEG' : 'PNG'
+    doc.addImage(dataUrlLogo, formato, MARGEM, 3, 0, 20, undefined, 'FAST')
+  } else {
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(15)
+    doc.text('Controle de Envelopes', MARGEM, 12)
+  }
   doc.setFontSize(10)
   doc.setFont('helvetica', 'normal')
   doc.setTextColor(AMBAR[0], AMBAR[1], AMBAR[2])

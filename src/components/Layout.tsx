@@ -29,6 +29,7 @@ import { usuarioPodeAcessar, type TelaPermissao } from '@/services/perfis'
 import { Button } from '@/components/ui/button'
 import { useContadoresOperacionais } from '@/hooks/useContadoresOperacionais'
 import { useAlertasGestor } from '@/hooks/useAlertasGestor'
+import { useLogomarca } from '@/hooks/useLogomarca'
 
 export default function Layout() {
   const { user, logout } = useAuth()
@@ -39,6 +40,7 @@ export default function Layout() {
   const refMenuUsuario = useRef<HTMLDivElement>(null)
   const { receberPendentes, entregarProntos } = useContadoresOperacionais(user)
   const { naoLidos: alertasNaoLidos } = useAlertasGestor(user)
+  const { urlLogomarca } = useLogomarca()
 
   // Fecha o menu do usuário ao clicar fora, trocar de rota ou pressionar Esc
   useEffect(() => {
@@ -236,17 +238,27 @@ export default function Layout() {
     <div className="min-h-screen bg-[#F4F2ED] flex flex-col md:flex-row text-[#1C2430]">
       {/* SIDEBAR DESKTOP (>= 768px) */}
       <aside className="hidden md:flex flex-col w-64 bg-[#173A5F] text-white p-5 fixed h-screen z-40 shadow-lg">
-        {/* Marca */}
+        {/* Marca (logomarca anexada em Configurações, com fallback ao texto) */}
         <div className="flex items-center gap-3 pb-6 border-b border-white/10 mb-6">
-          <div className="w-10 h-10 rounded-xl bg-[#E4572E] flex items-center justify-center text-white shadow-md">
-            <ShieldCheck className="w-6 h-6" />
-          </div>
-          <div>
-            <h1 className="font-bold text-base tracking-tight leading-tight">Controle de</h1>
-            <p className="text-xs uppercase font-semibold tracking-wider text-amber-300">
-              Envelopes & Malotes
-            </p>
-          </div>
+          {urlLogomarca ? (
+            <img
+              src={urlLogomarca}
+              alt="Logomarca"
+              className="h-12 w-auto max-w-[190px] object-contain"
+            />
+          ) : (
+            <>
+              <div className="w-10 h-10 rounded-xl bg-[#E4572E] flex items-center justify-center text-white shadow-md">
+                <ShieldCheck className="w-6 h-6" />
+              </div>
+              <div>
+                <h1 className="font-bold text-base tracking-tight leading-tight">Controle de</h1>
+                <p className="text-xs uppercase font-semibold tracking-wider text-amber-300">
+                  Envelopes & Malotes
+                </p>
+              </div>
+            </>
+          )}
         </div>
 
         {/* Links do Menu */}
@@ -307,7 +319,7 @@ export default function Layout() {
             <span className="text-xs font-medium">Sair</span>
           </Button>
           {/* Versão atual da aplicação */}
-          <div className="mt-2 text-center text-[10px] text-white/40 font-mono">v0.0.68</div>
+          <div className="mt-2 text-center text-[10px] text-white/40 font-mono">v0.0.70</div>
         </div>
       </aside>
 
@@ -322,17 +334,29 @@ export default function Layout() {
               : '',
           )}
         >
-          {/* Logo no mobile */}
+          {/* Logo no mobile (logomarca anexada, com fallback ao texto) */}
           <div className="flex items-center gap-2.5 md:invisible">
-            <div className="w-9 h-9 rounded-xl bg-[#173A5F] flex items-center justify-center text-white shadow-sm">
-              <ShieldCheck className="w-5 h-5 text-[#E4572E]" />
-            </div>
-            <div>
-              <span className="font-bold text-sm text-[#173A5F] leading-none block">Controle</span>
-              <span className="text-[10px] font-semibold text-[#5B6675] tracking-wider uppercase">
-                Envelopes
-              </span>
-            </div>
+            {urlLogomarca ? (
+              <img
+                src={urlLogomarca}
+                alt="Logomarca"
+                className="h-9 w-auto max-w-[150px] object-contain"
+              />
+            ) : (
+              <>
+                <div className="w-9 h-9 rounded-xl bg-[#173A5F] flex items-center justify-center text-white shadow-sm">
+                  <ShieldCheck className="w-5 h-5 text-[#E4572E]" />
+                </div>
+                <div>
+                  <span className="font-bold text-sm text-[#173A5F] leading-none block">
+                    Controle
+                  </span>
+                  <span className="text-[10px] font-semibold text-[#5B6675] tracking-wider uppercase">
+                    Envelopes
+                  </span>
+                </div>
+              </>
+            )}
           </div>
 
           <div className="hidden md:flex items-center gap-2">
@@ -473,7 +497,7 @@ export default function Layout() {
           </ErrorBoundary>
           {/* Rodapé da aplicação com versão atual */}
           <footer className="mt-8 text-center text-[11px] text-[#5B6675]/80 font-mono">
-            Controle de Envelopes v0.0.68
+            Controle de Envelopes v0.0.70
           </footer>
         </main>
 

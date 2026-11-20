@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { BotaoInstalarApp } from '@/components/InstalarApp'
+import { useLogomarca } from '@/hooks/useLogomarca'
+import logoPadrao from '@/assets/loga-marca-malote-certo-854e4.png'
 
 const MENSAGENS = {
   sessaoExpirada: 'Sua sessão expirou. Entre novamente para continuar.',
@@ -15,6 +17,9 @@ const MENSAGENS = {
 
 export default function Login() {
   const { login } = useAuth()
+  // Logomarca anexada pelo Gestor; sem logo anexada, usa a logo padrão do programa.
+  const { urlLogomarca } = useLogomarca()
+  const logoExibida = urlLogomarca || logoPadrao
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
 
@@ -69,12 +74,11 @@ export default function Login() {
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         {/* Identidade visual de transporte seguro */}
         <div className="flex flex-col items-center text-center mb-6">
-          <div className="w-16 h-16 rounded-2xl bg-[#173A5F] flex items-center justify-center text-white shadow-xl mb-3">
-            <ShieldCheck className="w-9 h-9 text-[#E4572E]" />
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#173A5F]">
-            Controle de Envelopes
-          </h1>
+          <img
+            src={logoExibida}
+            alt="Logomarca"
+            className="h-24 w-auto max-w-[240px] object-contain mb-2"
+          />
           <p className="text-sm text-[#5B6675] mt-1">
             Custódia e rastreamento de malotes e envelopes
           </p>

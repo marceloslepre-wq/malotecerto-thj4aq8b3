@@ -25,10 +25,13 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/hooks/use-toast'
+import CardLogomarca from '@/components/CardLogomarca'
+import { useLogomarca } from '@/hooks/useLogomarca'
 
 export default function ConfigPrazosGestor() {
   const { user } = useAuth()
   const { toast } = useToast()
+  const { urlLogomarca, atualizar: atualizarLogomarca } = useLogomarca()
 
   const [carregando, setCarregando] = useState(true)
   const [salvando, setSalvando] = useState(false)
@@ -149,6 +152,13 @@ export default function ConfigPrazosGestor() {
 
   return (
     <div className="space-y-6">
+      {/* Logomarca do programa (anexo, preview, salvar/remover) */}
+      <CardLogomarca
+        idEmpresa={user.cliente_id}
+        urlAtual={urlLogomarca}
+        aoSalvar={atualizarLogomarca}
+      />
+
       {/* Cabeçalho */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="flex items-center gap-3">

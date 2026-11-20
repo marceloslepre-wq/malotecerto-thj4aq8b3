@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-20T14:16:15.492Z",
+  "generatedAt": "2026-11-20T15:00:41.947Z",
   "collections": [
     {
       "name": "users",
@@ -1169,6 +1169,12 @@
         {
           "name": "ativo",
           "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "logomarca",
+          "type": "file",
           "required": false,
           "system": false
         }

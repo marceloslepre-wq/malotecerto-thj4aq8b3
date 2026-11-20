@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf'
 import { formatarDataHora, formatarMoeda } from '@/lib/formatters'
+import { logomarcaParaPdf } from '@/services/logomarca'
 import { ROTULOS_OPCAO_RECUSA } from '@/types/entregas'
 import { IdentificacaoVolume } from '@/components/IdentificacaoVolume'
 import type { Entrega, EntregaVolume } from '@/types/entregas'
@@ -15,6 +16,8 @@ export interface DadosComprovantePdf {
   valores?: Record<string, number>
   /** Quando true (Caixa/Gestor), o PDF inclui os valores em R$. */
   veConteudo: boolean
+  /** URL da logomarca anexada (Configurações); presente = usa no cabeçalho. */
+  urlLogomarca?: string | null
 }
 
 const AZUL = [23, 58, 95] as const
@@ -45,18 +48,25 @@ function valorDoItem(item: EntregaVolume, valores: Record<string, number>): numb
  * Regra de privacidade: valores em R$ SÓ quando veConteudo (Caixa/Gestor);
  * para Motorista e Financeiro o PDF sai sem nenhum valor.
  */
-export function gerarPdfComprovante(dados: DadosComprovantePdf): jsPDF {
+export async function gerarPdfComprovante(dados: DadosComprovantePdf): Promise<jsPDF> {
   const { entrega, itens, nomeEntregou, nomeRecebeu, nomeConfirmou, valores, veConteudo } = dados
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
   const mapaValores = valores || {}
 
-  // Faixa superior com o nome da empresa
+  // Faixa superior com a logomarca (quando anexada) ou o nome da empresa
+  const dataUrlLogo = dados.urlLogomarca ? await logomarcaParaPdf(dados.urlLogomarca) : null
   doc.setFillColor(...AZUL)
   doc.rect(0, 0, 210, 26, 'F')
   doc.setTextColor(255, 255, 255)
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(15)
-  doc.text('Controle de Envelopes', MARGEM, 12)
+  if (dataUrlLogo) {
+    // PNG/JPG: formato 'PNG'/'JPEG' inferido pelo prefixo do dataURL
+    const formato = dataUrlLogo.startsWith('data:image/jpeg') ? 'JPEG' : 'PNG'
+    doc.addImage(dataUrlLogo, formato, MARGEM, 3, 0, 20, undefined, 'FAST')
+  } else {
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(15)
+    doc.text('Controle de Envelopes', MARGEM, 12)
+  }
   doc.setFontSize(10)
   doc.setFont('helvetica', 'normal')
   doc.setTextColor(252, 211, 77)

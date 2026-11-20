@@ -39,6 +39,7 @@ import {
   type RelatorioPorPessoa,
 } from '@/services/relatorios'
 import { exportarRelatorioPdf, exportarXlsx, nomeArquivoRelatorio } from '@/lib/relatoriosExport'
+import { useLogomarca } from '@/hooks/useLogomarca'
 
 type Aba = 'movimento' | 'diferencas' | 'tempo_etapas' | 'por_pessoa'
 
@@ -48,6 +49,7 @@ function arredondar(valor: number): number {
 }
 
 export default function Relatorios() {
+  const { urlLogomarca } = useLogomarca()
   const [aba, setAba] = useState<Aba>('movimento')
   const [lojas, setLojas] = useState<Loja[]>([])
   const [dataInicio, setDataInicio] = useState('')
@@ -265,6 +267,7 @@ export default function Relatorios() {
           alinharDireita: [false, true, true, true, true],
           linhas,
           indicesLinhaDestaque: movimentoTotal ? [linhas.length - 1] : [],
+          urlLogomarca,
         })
       } else if (aba === 'diferencas') {
         const nome = nomeArquivoRelatorio('diferencas-e-extravios', dataInicio, dataFim)
@@ -295,6 +298,7 @@ export default function Relatorios() {
           larguras: [20, 24, 22, 28, 20, 20, 20, 26],
           alinharDireita: [false, false, false, false, false, true, true, false],
           linhas,
+          urlLogomarca,
         })
       } else if (aba === 'tempo_etapas') {
         const nome = nomeArquivoRelatorio('tempo-de-cada-etapa', dataInicio, dataFim)
@@ -313,6 +317,7 @@ export default function Relatorios() {
           larguras: [40, 68, 28, 22, 22],
           alinharDireita: [false, false, true, true, true],
           linhas,
+          urlLogomarca,
         })
       } else if (aba === 'por_pessoa') {
         const nome = nomeArquivoRelatorio('volumes-por-pessoa', dataInicio, dataFim)
@@ -343,6 +348,7 @@ export default function Relatorios() {
           alinharDireita: [false, false, true, true, true, true],
           linhas,
           indicesLinhaDestaque: porPessoa?.total ? [linhas.length - 1] : [],
+          urlLogomarca,
         })
       }
     } finally {
