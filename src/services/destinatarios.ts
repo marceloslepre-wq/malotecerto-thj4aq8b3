@@ -4,6 +4,8 @@ export interface DestinatarioDisponivel {
   id: string
   name: string
   role: string
+  /** Nome do perfil vinculado (exibição "Nome — Perfil"); fallback ao role. */
+  perfil?: string
   loja_id: string
 }
 

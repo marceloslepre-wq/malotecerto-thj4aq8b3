@@ -391,7 +391,10 @@ export default function EntregarVolumes() {
                       >
                         <div className="text-left">
                           <p className="text-sm font-semibold">
-                            {d.name} — <span className="font-medium">{rotuloPapel(d.role)}</span>
+                            {d.name} —{' '}
+                            <span className="font-medium">
+                              {d.perfil && d.perfil.trim() !== '' ? d.perfil : rotuloPapel(d.role)}
+                            </span>
                           </p>
                           {d.loja?.nome && <p className="text-xs opacity-70">{d.loja.nome}</p>}
                         </div>

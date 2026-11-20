@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-20T11:35:38.088Z",
+  "generatedAt": "2026-11-20T13:51:45.720Z",
   "collections": [
     {
       "name": "users",
@@ -8,7 +8,7 @@
         "list": "@request.auth.id != \"\" && (@request.auth.role = \"master\" || (cliente_id = @request.auth.cliente_id && (@request.auth.role = \"gestor\" || id = @request.auth.id)))",
         "view": "@request.auth.id != \"\" && (@request.auth.role = \"master\" || (cliente_id = @request.auth.cliente_id && (@request.auth.role = \"gestor\" || id = @request.auth.id)))",
         "create": "@request.auth.role = \"gestor\"",
-        "update": "(@request.auth.role = \"master\" && id = @request.auth.id) || ((@request.auth.role = \"gestor\" || id = @request.auth.id) && cliente_id = @request.auth.cliente_id && (@request.auth.role = \"gestor\" || (@request.body.role:changed = false && @request.body.ativo:changed = false && @request.body.loja:changed = false)))",
+        "update": "(@request.auth.role = \"master\" && id = @request.auth.id) || (@request.auth.role = \"gestor\" && cliente_id = @request.auth.cliente_id) || (id = @request.auth.id && @request.body.role:changed = false && @request.body.perfil:changed = false && @request.body.ativo:changed = false && @request.body.pin:changed = false && @request.body.loja:changed = false)",
         "delete": null
       },
       "fields": [
@@ -43,7 +43,7 @@
           "type": "select",
           "required": true,
           "system": false,
-          "selectValues": ["caixa", "motorista", "financeiro", "gestor", "master"]
+          "selectValues": ["caixa", "motorista", "financeiro", "gestor", "master", "custom"]
         },
         {
           "name": "pin",
@@ -76,6 +76,13 @@
           "required": false,
           "system": false,
           "collectionRef": "empresa"
+        },
+        {
+          "name": "perfil",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "perfis"
         }
       ],
       "indexes": [
@@ -1344,6 +1351,77 @@
         "CREATE INDEX idx_licenca_status ON licenca (status)",
         "CREATE UNIQUE INDEX idx_licenca_numero ON licenca (numero)"
       ]
+    },
+    {
+      "name": "perfis",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\" && (cliente_id = @request.auth.cliente_id || @request.auth.role = \"master\")",
+        "view": "@request.auth.id != \"\" && (cliente_id = @request.auth.cliente_id || @request.auth.role = \"master\")",
+        "create": "@request.auth.role = \"gestor\" && @request.auth.cliente_id != \"\" && cliente_id = @request.auth.cliente_id",
+        "update": "@request.auth.role = \"gestor\" && @request.auth.cliente_id != \"\" && cliente_id = @request.auth.cliente_id",
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "nome",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "slug",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "descricao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cliente_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "empresa"
+        },
+        {
+          "name": "sistema",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "permissoes",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ativo",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE UNIQUE INDEX idx_perfis_cliente_nome ON perfis (cliente_id, nome)"]
     }
   ]
 }

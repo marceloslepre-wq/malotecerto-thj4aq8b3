@@ -36,10 +36,24 @@ routerAdd(
       if (loja) {
         lojaId = loja + ''
       }
+      // Nome do perfil para exibição ("Nome — Perfil"): do perfil vinculado,
+      // com fallback ao role embutido quando o usuário é antigo (sem perfil).
+      let perfilNome = ''
+      const perfilId = u.get('perfil') + ''
+      if (perfilId) {
+        try {
+          const p = $app.findRecordById('perfis', perfilId)
+          if (p.getBool('ativo')) perfilNome = p.get('nome') + ''
+        } catch (_) {}
+      }
+      if (!perfilNome && role !== 'custom') {
+        perfilNome = role
+      }
       destinatarios.push({
         id: u.id,
         name: nome,
         role: role,
+        perfil: perfilNome,
         loja_id: lojaId,
       })
     }
