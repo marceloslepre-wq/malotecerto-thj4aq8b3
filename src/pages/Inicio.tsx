@@ -10,7 +10,6 @@ import {
   ArrowRight,
   ShieldAlert,
   Sparkles,
-  Info,
   PackagePlus,
   Package,
   Truck,
@@ -26,18 +25,18 @@ import { AvisoLicencaGestor } from '@/components/AvisoLicencaGestor'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import pb from '@/lib/pocketbase/client'
+import { EVENTO_ATUALIZACAO_ALERTAS } from '@/hooks/useAlertasGestor'
 import {
   useContadoresOperacionais,
   EVENTO_ATUALIZACAO_VOLUMES,
 } from '@/hooks/useContadoresOperacionais'
-import { EVENTO_ATUALIZACAO_ALERTAS } from '@/hooks/useAlertasGestor'
+import { permissoesDoUsuario, type TelaPermissao } from '@/services/perfis'
 import { buscarConteudosDosVolumes } from '@/services/volumeConteudo'
 import { contarAlertasNaoLidos } from '@/services/alertas'
 
 export default function Inicio() {
   const { user } = useAuth()
   const navigate = useNavigate()
-  const { receberPendentes, entregarProntos } = useContadoresOperacionais(user)
 
   const [stats, setStats] = useState({
     lojasAtivas: 0,
@@ -58,7 +57,24 @@ export default function Inicio() {
   })
   const [loadingPainel, setLoadingPainel] = useState(false)
 
+  // Resumo do dia (papéis operacionais): entregas que o Caixa enviou e estão
+  // aguardando a confirmação de quem recebe.
+  const [enviadasAguardando, setEnviadasAguardando] = useState(0)
+  const [carregandoResumo, setCarregandoResumo] = useState(false)
+
   const isGestor = user?.role === 'gestor'
+  const isCaixa = user?.role === 'caixa'
+
+  // Contadores do menu (mesmas queries do hook usado pelo Layout): garantem que
+  // os números do resumo batam com o menu e atualizem após cada ação.
+  const { receberPendentes, entregarProntos } = useContadoresOperacionais(user)
+
+  // Permissões de tela (perfis customizados): os mesmos guardas do menu lateral.
+  const permissoes = permissoesDoUsuario(user)
+  const pode = (tela: TelaPermissao) => permissoes.includes(tela)
+  const podeFechamento = pode('fechamento')
+  const podeReceber = pode('receber')
+  const podeEntregar = pode('entregar')
 
   useEffect(() => {
     if (!isGestor) return
@@ -219,6 +235,46 @@ export default function Inicio() {
     }
   }, [isGestor])
 
+  /**
+   * Resumo do dia do Caixa: entregas enviadas por ele e ainda aguardando a
+   * confirmação de quem recebe (mesma query da seção "aguardando confirmação"
+   * da tela Entregar). Recarrega nos mesmos eventos dos contadores do menu.
+   */
+  useEffect(() => {
+    if (isGestor || !isCaixa || !user) return
+
+    let cancelado = false
+
+    async function carregarResumo() {
+      setCarregandoResumo(true)
+      try {
+        const resposta = await pb.collection('entregas').getList(1, 1, {
+          filter: `entregou_por = "${user.id}" && situacao = "aguardando"`,
+        })
+        if (!cancelado) setEnviadasAguardando(resposta.totalItems)
+      } catch (err) {
+        console.error('Erro ao carregar resumo do dia:', err)
+      } finally {
+        if (!cancelado) setCarregandoResumo(false)
+      }
+    }
+
+    carregarResumo()
+
+    const handleAtualizacao = () => {
+      carregarResumo()
+    }
+    window.addEventListener(EVENTO_ATUALIZACAO_VOLUMES, handleAtualizacao)
+    // Confirmação feita por quem recebe dispara 'entrega-confirmada' direto
+    window.addEventListener('entrega-confirmada', handleAtualizacao)
+
+    return () => {
+      cancelado = true
+      window.removeEventListener(EVENTO_ATUALIZACAO_VOLUMES, handleAtualizacao)
+      window.removeEventListener('entrega-confirmada', handleAtualizacao)
+    }
+  }, [isGestor, isCaixa, user])
+
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Aviso de licença expirada/suspensa (apenas Gestor) */}
@@ -281,34 +337,8 @@ export default function Inicio() {
         </div>
       </div>
 
-      {/* Atalhos de volumes (Caixa e Gestor) */}
-      {(isGestor || user?.role === 'caixa') && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Button
-            onClick={() => navigate('/fechamento-novo')}
-            className="h-14 rounded-xl bg-[#E4572E] hover:bg-[#C74822] text-white font-semibold shadow-md justify-between px-5 press-pop"
-          >
-            <div className="flex items-center gap-3">
-              <PackagePlus className="w-5 h-5" />
-              <span>Novo fechamento</span>
-            </div>
-            <ArrowRight className="w-4 h-4 text-white/70" />
-          </Button>
-          <Button
-            onClick={() => navigate('/meus-volumes')}
-            className="h-14 rounded-xl bg-white hover:bg-slate-50 text-[#173A5F] border border-slate-200/90 font-semibold shadow-sm justify-between px-5 press-pop"
-          >
-            <div className="flex items-center gap-3">
-              <Package className="w-5 h-5" />
-              <span>Meus volumes</span>
-            </div>
-            <ArrowRight className="w-4 h-4 text-slate-400" />
-          </Button>
-        </div>
-      )}
-
-      {/* Atalho Meus volumes (Motorista e Financeiro) */}
-      {!isGestor && user?.role !== 'caixa' && (
+      {/* Atalho rápido de Meus volumes (não-gestor) */}
+      {!isGestor && (
         <div className="grid grid-cols-1 gap-3">
           <Button
             onClick={() => navigate('/meus-volumes')}
@@ -688,40 +718,165 @@ export default function Inicio() {
           </div>
         </div>
       ) : (
-        /* Visão para Caixa, Motorista e Financeiro */
+        /* Resumo do dia — Caixa, Motorista, Financeiro e perfis customizados */
         <div className="space-y-6">
-          <div className="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200 shadow-sm text-center max-w-xl mx-auto space-y-4">
-            <div className="w-16 h-16 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto">
-              <Info className="w-8 h-8" />
+          {/* Botão grande de Novo fechamento (quem tem a permissão da tela) */}
+          {podeFechamento && (
+            <Button
+              onClick={() => navigate('/fechamento-novo')}
+              className="w-full h-20 rounded-2xl bg-[#E4572E] hover:bg-[#C74822] text-white font-bold text-lg shadow-md justify-between px-6 press-pop"
+            >
+              <div className="flex items-center gap-3">
+                <PackagePlus className="w-7 h-7" />
+                <span>Novo fechamento</span>
+              </div>
+              <ArrowRight className="w-5 h-5 text-white/80" />
+            </Button>
+          )}
+
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-lg font-bold text-[#173A5F]">Resumo do dia</h2>
+              <span className="text-xs text-[#5B6675] font-medium">
+                {carregandoResumo ? 'Atualizando...' : 'Atualizado após cada ação'}
+              </span>
             </div>
 
-            <div className="space-y-2">
-              <h3 className="text-xl font-bold text-[#173A5F]">Telas operacionais em preparação</h3>
-              <p className="text-sm text-[#5B6675] leading-relaxed">
-                <span>
-                  Você está conectado como <strong>{rotuloPapel(user?.role)}</strong>
-                </span>
-                {user?.expand?.loja?.nome ? (
-                  <span>
-                    {' '}
-                    da loja <strong>{user.expand.loja.nome}</strong>
-                  </span>
-                ) : null}
-                <span>
-                  . As telas de lançamento e conferência de envelopes e malotes (volumes) chegarão
-                  nos próximos passos do sistema.
-                </span>
-              </p>
-            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {isCaixa ? (
+                <>
+                  {/* Volumes na loja aguardando o motorista — mesmo número do
+                      contador "Entregar" do menu */}
+                  {podeEntregar && (
+                    <Card
+                      onClick={() => navigate('/entregar')}
+                      className="bg-white rounded-2xl border-slate-200/80 shadow-sm hover:shadow-md hover:border-orange-300 transition-all cursor-pointer press-pop"
+                    >
+                      <CardContent className="p-5 flex items-center gap-4">
+                        <div className="w-12 h-12 rounded-xl bg-orange-50 text-[#E4572E] flex items-center justify-center flex-shrink-0">
+                          <Package className="w-6 h-6" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-3xl font-bold text-[#173A5F] leading-none">
+                            {entregarProntos}
+                          </div>
+                          <p className="text-xs font-semibold text-[#5B6675] mt-1.5">
+                            Volumes da loja aguardando o motorista
+                          </p>
+                        </div>
+                        <ArrowRight className="w-4 h-4 text-slate-400 ml-auto flex-shrink-0" />
+                      </CardContent>
+                    </Card>
+                  )}
 
-            <div className="pt-2">
-              <Button
-                onClick={() => navigate('/perfil')}
-                className="h-14 px-6 rounded-xl bg-[#173A5F] hover:bg-[#0F2A44] text-white font-semibold shadow-md press-pop"
-              >
-                Editar meu perfil e PIN
-              </Button>
+                  {/* Entregas enviadas, aguardando a confirmação de quem recebe */}
+                  <Card
+                    onClick={() => navigate('/entregar')}
+                    className="bg-white rounded-2xl border-slate-200/80 shadow-sm hover:shadow-md hover:border-amber-300 transition-all cursor-pointer press-pop"
+                  >
+                    <CardContent className="p-5 flex items-center gap-4">
+                      <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center flex-shrink-0">
+                        <Clock className="w-6 h-6" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-3xl font-bold text-[#173A5F] leading-none">
+                          {enviadasAguardando}
+                        </div>
+                        <p className="text-xs font-semibold text-[#5B6675] mt-1.5">
+                          Entregas aguardando confirmação
+                        </p>
+                      </div>
+                      <ArrowRight className="w-4 h-4 text-slate-400 ml-auto flex-shrink-0" />
+                    </CardContent>
+                  </Card>
+                </>
+              ) : (
+                <>
+                  {/* Para receber — entregas aguardando a MINHA confirmação
+                      (mesmo número do contador "Receber" do menu) */}
+                  {podeReceber && (
+                    <Card
+                      onClick={() => navigate('/receber')}
+                      className="bg-white rounded-2xl border-amber-200/80 shadow-sm hover:shadow-md hover:border-amber-300 transition-all cursor-pointer press-pop"
+                    >
+                      <CardContent className="p-5 flex flex-col gap-3">
+                        <div className="flex items-center gap-3">
+                          <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center flex-shrink-0">
+                            <PackageCheck className="w-6 h-6" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-3xl font-bold text-[#173A5F] leading-none">
+                              {receberPendentes}
+                            </div>
+                            <p className="text-xs font-semibold text-[#5B6675] mt-1.5">
+                              Para receber
+                            </p>
+                          </div>
+                        </div>
+                        <p className="text-[11px] text-[#5B6675]">
+                          Entregas aguardando a minha confirmação
+                        </p>
+                        {podeReceber && (
+                          <Button
+                            onClick={(ev) => {
+                              ev.stopPropagation()
+                              navigate('/receber')
+                            }}
+                            className="h-10 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#173A5F] font-semibold text-sm shadow-sm press-pop"
+                          >
+                            Ir para Receber
+                          </Button>
+                        )}
+                      </CardContent>
+                    </Card>
+                  )}
+
+                  {/* Comigo — volumes sob a minha responsabilidade, prontos para
+                      entregar (mesmo número do contador "Entregar" do menu) */}
+                  {podeEntregar && (
+                    <Card
+                      onClick={() => navigate('/entregar')}
+                      className="bg-white rounded-2xl border-emerald-200/80 shadow-sm hover:shadow-md hover:border-emerald-300 transition-all cursor-pointer press-pop"
+                    >
+                      <CardContent className="p-5 flex flex-col gap-3">
+                        <div className="flex items-center gap-3">
+                          <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center flex-shrink-0">
+                            <Package className="w-6 h-6" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-3xl font-bold text-[#173A5F] leading-none">
+                              {entregarProntos}
+                            </div>
+                            <p className="text-xs font-semibold text-[#5B6675] mt-1.5">Comigo</p>
+                          </div>
+                        </div>
+                        <p className="text-[11px] text-[#5B6675]">
+                          Volumes sob a minha responsabilidade
+                        </p>
+                        <Button
+                          onClick={(ev) => {
+                            ev.stopPropagation()
+                            navigate('/entregar')
+                          }}
+                          className="h-10 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white font-semibold text-sm shadow-sm press-pop"
+                        >
+                          Ir para Entregar
+                        </Button>
+                      </CardContent>
+                    </Card>
+                  )}
+                </>
+              )}
             </div>
+          </div>
+
+          <div className="pt-2 flex justify-center">
+            <Button
+              onClick={() => navigate('/perfil')}
+              className="h-14 px-6 rounded-xl bg-[#173A5F] hover:bg-[#0F2A44] text-white font-semibold shadow-md press-pop"
+            >
+              Editar meu perfil e PIN
+            </Button>
           </div>
         </div>
       )}
