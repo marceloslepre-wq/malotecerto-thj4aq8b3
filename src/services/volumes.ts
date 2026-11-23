@@ -20,19 +20,27 @@ export interface SalvarFechamentoInput {
   volumes: VolumeInput[]
 }
 
+/** Volume já persistido no servidor (criado via "Adicionar volume ao fechamento"). */
+export interface VolumeSalvo {
+  id: string
+  input: VolumeInput
+  /** Rótulo de identificação para exibição (ex.: "Malote M-01 · Lacre 1091"). */
+  rotulo: string
+  valor: number
+}
+
 const idUsuarioLogado = (): string => pb.authStore.record?.id || ''
 
 /**
- * Cria o fechamento e todos os seus volumes. O hook do backend define
- * loja e criado_por do fechamento; o cliente informa responsavel_atual
- * e criado_por de cada volume.
+ * Cria (abre) um fechamento vazio para a data informada. O hook do backend
+ * define loja, criado_por e cliente_id no servidor.
  */
-export async function salvarFechamento(dados: SalvarFechamentoInput): Promise<Fechamento> {
+export async function abrirFechamento(dataMovimento: string): Promise<Fechamento> {
   const usuarioId = idUsuarioLogado()
   const usuarioLoja = (pb.authStore.record as { loja?: string } | null)?.loja || ''
 
   const payload: { data_movimento: string; loja?: string; criado_por?: string } = {
-    data_movimento: dados.data_movimento,
+    data_movimento: dataMovimento,
   }
   if (usuarioLoja) {
     payload.loja = usuarioLoja
@@ -40,40 +48,62 @@ export async function salvarFechamento(dados: SalvarFechamentoInput): Promise<Fe
   if (usuarioId) {
     payload.criado_por = usuarioId
   }
+  return await pb.collection('fechamentos').create<Fechamento>(payload)
+}
 
-  const fechamento = await pb.collection('fechamentos').create<Fechamento>(payload)
+/**
+ * Cria um volume já vinculado a um fechamento aberto, com responsável atual =
+ * usuário logado e situacao 'na_loja' — disponível de imediato em
+ * "Meus volumes" e na tela de entrega.
+ */
+export async function criarVolumeEmFechamento(
+  fechamentoId: string,
+  v: VolumeInput,
+): Promise<Volume> {
+  const usuarioId = idUsuarioLogado()
+
+  // Garante que foto vai no FormData como arquivo (File/Blob), reduzida para max 1600px 80% JPEG
+  let fotoArquivo = v.foto
+  if (fotoArquivo && typeof fotoArquivo === 'object' && 'size' in fotoArquivo) {
+    if (fotoArquivo instanceof File) {
+      fotoArquivo = await redimensionarFotoVolume(fotoArquivo, 1600, 0.8)
+    }
+  } else {
+    throw new Error('A foto do volume fechado é obrigatória e deve ser um arquivo válido.')
+  }
+
+  const form = new FormData()
+  form.append('fechamento', fechamentoId)
+  form.append('tipo', v.tipo)
+  if (v.tipo === 'envelope_banco') {
+    form.append('numero_envelope', (v.numero_envelope || '').trim())
+  } else {
+    form.append('malote', v.malote || '')
+    form.append('lacre', (v.lacre || '').trim())
+  }
+  form.append('valor', String(v.valor))
+  if (v.documentos && v.documentos.length > 0) {
+    form.append('documentos', JSON.stringify(v.documentos))
+  }
+  form.append('foto', fotoArquivo)
+  if (v.observacao) form.append('observacao', v.observacao)
+  form.append('situacao', 'na_loja')
+  form.append('responsavel_atual', usuarioId)
+  form.append('criado_por', usuarioId)
+  return await pb.collection('volumes').create<Volume>(form)
+}
+
+/**
+ * Cria o fechamento e todos os seus volumes de uma vez (salvamento em lote).
+ * O hook do backend define loja e criado_por do fechamento; o cliente informa
+ * responsavel_atual e criado_por de cada volume.
+ */
+export async function salvarFechamento(dados: SalvarFechamentoInput): Promise<Fechamento> {
+  const fechamento = await abrirFechamento(dados.data_movimento)
 
   try {
     for (const v of dados.volumes) {
-      // Garante que foto vai no FormData como arquivo (File/Blob), reduzida para max 1600px 80% JPEG
-      let fotoArquivo = v.foto
-      if (fotoArquivo && typeof fotoArquivo === 'object' && 'size' in fotoArquivo) {
-        if (fotoArquivo instanceof File) {
-          fotoArquivo = await redimensionarFotoVolume(fotoArquivo, 1600, 0.8)
-        }
-      } else {
-        throw new Error('A foto do volume fechado é obrigatória e deve ser um arquivo válido.')
-      }
-
-      const form = new FormData()
-      form.append('fechamento', fechamento.id)
-      form.append('tipo', v.tipo)
-      if (v.tipo === 'envelope_banco') {
-        form.append('numero_envelope', (v.numero_envelope || '').trim())
-      } else {
-        form.append('malote', v.malote || '')
-        form.append('lacre', (v.lacre || '').trim())
-      }
-      form.append('valor', String(v.valor))
-      if (v.documentos && v.documentos.length > 0) {
-        form.append('documentos', JSON.stringify(v.documentos))
-      }
-      form.append('foto', fotoArquivo)
-      if (v.observacao) form.append('observacao', v.observacao)
-      form.append('situacao', 'na_loja')
-      form.append('responsavel_atual', usuarioId)
-      form.append('criado_por', usuarioId)
-      await pb.collection('volumes').create<Volume>(form)
+      await criarVolumeEmFechamento(fechamento.id, v)
     }
   } catch (err) {
     // Se algum volume falhar, não deixa o fechamento salvo sem volumes (rollback do fechamento vazio)
