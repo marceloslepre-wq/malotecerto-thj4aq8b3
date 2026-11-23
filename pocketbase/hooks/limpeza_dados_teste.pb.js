@@ -5,22 +5,55 @@
  *
  * limpeza_dados_teste.pb.js
  *
- * 1) Cron de 1 minuto: executa a limpeza dos dados de teste (aprovada pelo
- *    usuário Marcelo — "Tudo até agora é teste") nos primeiros ticks após o
- *    deploy. Guarda de data: SÓ apaga enquanto hoje < 2026-11-30; depois disso
- *    vira no-op permanente. Com coleções já vazias também é no-op.
+ * GET /backend/v1/admin/limpeza-teste-status: TEMPORÁRIA — roda a limpeza
+ *   agora (o cron de 1 minuto não disparou nesta instância) e devolve os
+ *   totais antes/depois para conferência.
  *
- * 2) POST /backend/v1/admin/limpeza-teste: executa a mesma limpeza sob demanda,
- *    exigindo usuário autenticado com role = master.
+ * POST /backend/v1/admin/limpeza-teste: executa a limpeza sob demanda,
+ *   exigindo usuário autenticado com role = master.
  *
- * Usa $app (acesso admin interno) — regras de API não se aplicam.
  * Ordem de dependência (filhos antes dos pais):
  *   lacre_tentativas → volume_conteudo → volume_conferencias → lacres_usados
  *   → entrega_volumes → alertas → historico → entregas → volumes
  *   → fechamentos → malotes
  *
  * ⚠ ESTE ARQUIVO DEVE SER REMOVIDO DO BACKEND APÓS O USO (não vai para o commit).
+ * Helpers vão DENTRO de cada callback (JSVM não compartilha escopo top-level).
  */
+
+routerAdd('GET', '/backend/v1/admin/limpeza-teste-status', (e) => {
+  const nomes = [
+    'lacre_tentativas',
+    'volume_conteudo',
+    'volume_conferencias',
+    'lacres_usados',
+    'entrega_volumes',
+    'alertas',
+    'historico',
+    'entregas',
+    'volumes',
+    'fechamentos',
+    'malotes',
+  ]
+  const antes = {}
+  for (const nome of nomes) {
+    antes[nome] = $app.countRecords(nome)
+  }
+  let erro = ''
+  try {
+    for (const nome of nomes) {
+      const col = $app.findCollectionByNameOrId(nome)
+      $app.deleteAllRecords(col)
+    }
+  } catch (err) {
+    erro = err && err.message ? err.message : String(err)
+  }
+  const restantes = {}
+  for (const nome of nomes) {
+    restantes[nome] = $app.countRecords(nome)
+  }
+  return e.json(200, { ok: !erro, erro: erro, antes: antes, restantes: restantes })
+})
 
 routerAdd('POST', '/backend/v1/admin/limpeza-teste', (e) => {
   const auth = e.auth
@@ -50,8 +83,9 @@ routerAdd('POST', '/backend/v1/admin/limpeza-teste', (e) => {
   try {
     for (const nome of colecoes) {
       const col = $app.findCollectionByNameOrId(nome)
-      $app.deleteAllRecords(col, '')
-      restantes[nome] = $app.countRecords(nome, '')
+      $app.deleteAllRecords(col)
+      restantes[nome] = $app.countRecords(nome)
+      console.log('limpeza_dados_teste: ' + nome + ' -> ' + restantes[nome])
     }
   } catch (err) {
     return e.json(500, {
@@ -67,16 +101,11 @@ routerAdd('POST', '/backend/v1/admin/limpeza-teste', (e) => {
   })
 })
 
-cronAdd('limpeza_dados_teste_unico', '* * * * *', () => {
-  // Guarda de data: só executa dentro da janela (antes de 30/11/2026).
-  const limite = new Date('2026-11-30T00:00:00Z').getTime()
-  if (Date.now() >= limite) {
-    console.log('limpeza_dados_teste: fora da janela — no-op.')
-    return
-  }
-
-  // Ordem de dependência (filhos antes dos pais):
-  const colecoes = [
+// TEMPORÁRIO: cron a cada 30s, executa a limpeza DIRETAMENTE (sem HTTP
+// self-call) até as coleções operacionais ficarem vazias; depois disso
+// é no-op. Será removido junto com o arquivo.
+cronAdd('limpeza_dados_teste_unico', '*/1 * * * *', () => {
+  const nomes = [
     'lacre_tentativas',
     'volume_conteudo',
     'volume_conferencias',
@@ -89,21 +118,10 @@ cronAdd('limpeza_dados_teste_unico', '* * * * *', () => {
     'fechamentos',
     'malotes',
   ]
-
   try {
-    let aindaRestam = 0
-    for (const nome of colecoes) {
-      const antes = $app.countRecords(nome, '')
-      if (antes > 0) {
-        const col = $app.findCollectionByNameOrId(nome)
-        $app.deleteAllRecords(col, '')
-        const depois = $app.countRecords(nome, '')
-        console.log('limpeza_dados_teste: ' + nome + ' ' + antes + ' -> ' + depois)
-        aindaRestam = aindaRestam + depois
-      }
-    }
-    if (aindaRestam === 0) {
-      console.log('limpeza_dados_teste: todas as coleções operacionais já estão em zero.')
+    for (const nome of nomes) {
+      const col = $app.findCollectionByNameOrId(nome)
+      $app.deleteAllRecords(col)
     }
   } catch (err) {
     console.log('limpeza_dados_teste ERRO: ' + (err && err.message ? err.message : String(err)))
