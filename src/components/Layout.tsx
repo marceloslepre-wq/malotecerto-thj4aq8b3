@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
 import ErrorBoundary from './ErrorBoundary'
-import { BotaoInstalarApp } from '@/components/InstalarApp'
+import { BotaoInstalarTopo } from '@/components/InstalarApp'
 import {
   Home,
   Store,
@@ -309,7 +309,6 @@ export default function Layout() {
             </div>
           </div>
 
-          <BotaoInstalarApp variante="menu" className="mt-3" />
           <Button
             variant="ghost"
             onClick={sair}
@@ -319,7 +318,7 @@ export default function Layout() {
             <span className="text-xs font-medium">Sair</span>
           </Button>
           {/* Versão atual da aplicação */}
-          <div className="mt-2 text-center text-[10px] text-white/40 font-mono">v0.0.73</div>
+          <div className="mt-2 text-center text-[10px] text-white/40 font-mono">v0.0.77</div>
         </div>
       </aside>
 
@@ -444,16 +443,20 @@ export default function Layout() {
                 />
               </button>
 
-              {/* Sair LOGO ABAIXO do nome/perfil, sempre visível na barra superior */}
-              <button
-                onClick={sair}
-                title="Sair do sistema"
-                aria-label="Sair do sistema"
-                className="mt-0.5 flex items-center gap-1.5 rounded-xl bg-white px-2.5 py-1.5 text-xs font-semibold text-[#173A5F] border border-black/10 hover:bg-red-50 hover:text-red-600 transition-all press-pop shadow-sm"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                Sair
-              </button>
+              {/* Sair LOGO ABAIXO do nome/perfil, sempre visível na barra superior.
+                  Ao lado dele, o botão de instalar o aplicativo (PWA), para TODOS os papéis. */}
+              <div className="mt-0.5 flex items-center gap-1.5">
+                <button
+                  onClick={sair}
+                  title="Sair do sistema"
+                  aria-label="Sair do sistema"
+                  className="flex items-center gap-1.5 rounded-xl bg-white px-2.5 py-1.5 text-xs font-semibold text-[#173A5F] border border-black/10 hover:bg-red-50 hover:text-red-600 transition-all press-pop shadow-sm"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  Sair
+                </button>
+                <BotaoInstalarTopo />
+              </div>
 
               {menuUsuarioAberto && (
                 <div
@@ -497,7 +500,7 @@ export default function Layout() {
           </ErrorBoundary>
           {/* Rodapé da aplicação com versão atual */}
           <footer className="mt-8 text-center text-[11px] text-[#5B6675]/80 font-mono">
-            Controle de Envelopes v0.0.73
+            Controle de Envelopes v0.0.77
           </footer>
         </main>
 

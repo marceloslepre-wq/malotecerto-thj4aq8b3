@@ -6,7 +6,7 @@
  *   mais domínios *.goskip.app e /backend/ /api/ /_/) — respostas de rede sempre vivas.
  * - Precache do shell na instalação; runtime cache (stale-while-revalidate) para assets.
  */
-const VERSAO_CACHE = 'controle-envelopes-v3'
+const VERSAO_CACHE = 'controle-envelopes-v4'
 const SHELL = [
   '/',
   '/index.html',

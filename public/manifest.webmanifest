@@ -1,9 +1,10 @@
 {
-  "name": "Controle de Envelopes",
-  "short_name": "Envelopes",
+  "name": "MaloteCerto",
+  "short_name": "MaloteCerto",
   "description": "Sistema de Custódia e Transporte — Controle de Envelopes & Malotes",
   "start_url": "/",
   "scope": "/",
+  "id": "/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#F4F2ED",
@@ -12,15 +13,27 @@
   "categories": ["business", "productivity"],
   "icons": [
     {
-      "src": "/icons/icon.svg",
-      "type": "image/svg+xml",
-      "sizes": "any",
+      "src": "/icons/icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192",
       "purpose": "any"
     },
     {
-      "src": "/icons/icon-maskable.svg",
-      "type": "image/svg+xml",
-      "sizes": "any",
+      "src": "/icons/icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
       "purpose": "maskable"
     }
   ]

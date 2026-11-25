@@ -87,6 +87,37 @@ export function useInstalarApp() {
   }
 }
 
+/** Botão compacto para a barra superior (ao lado de "Sair", todos os papéis) */
+export function BotaoInstalarTopo() {
+  const { podeInstalar, instalar } = useInstalarApp()
+  const [instrucoesAbertas, setInstrucoesAbertas] = useState(false)
+
+  const aoClicar = async () => {
+    const resultado = await instalar()
+    if (resultado === 'ios') setInstrucoesAbertas(true)
+  }
+
+  if (!podeInstalar) return null
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={aoClicar}
+        title="Instalar aplicativo"
+        aria-label="Instalar aplicativo"
+        className="flex items-center justify-center p-2 rounded-xl bg-white text-[#173A5F] border border-black/10 hover:bg-[#173A5F]/5 transition-colors press-pop"
+      >
+        <Download className="w-4 h-4" />
+      </button>
+      <InstrucoesInstalacao
+        aberto={instrucoesAbertas}
+        onFechar={() => setInstrucoesAbertas(false)}
+      />
+    </>
+  )
+}
+
 /** Botão de instalação, usado no menu e na tela de login */
 export function BotaoInstalarApp({
   variante = 'menu',
