@@ -52,5 +52,20 @@ onRecordCreateRequest((e) => {
     e.record.set('cliente_id', clienteId)
   }
 
+  // data_movimento é DATA CALENDÁRIO: grava exatamente o dia selecionado na
+  // tela ("yyyy-mm-dd"), sempre como meia-noite UTC — nunca um dia deslocado
+  // pela serialização de fuso de algum cliente. O resto da string (hora/fuso)
+  // é descartado; só o dia calendário importa.
+  const brutoDataMovimento = e.record.getString('data_movimento')
+  if (brutoDataMovimento) {
+    const m = brutoDataMovimento.trim().match(/^(\d{4})-(\d{2})-(\d{2})/)
+    if (m) {
+      const normalizado = m[1] + '-' + m[2] + '-' + m[3] + ' 00:00:00.000Z'
+      if (normalizado !== brutoDataMovimento) {
+        e.record.set('data_movimento', normalizado)
+      }
+    }
+  }
+
   e.next()
 }, 'fechamentos')

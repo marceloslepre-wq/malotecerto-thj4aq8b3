@@ -1,14 +1,27 @@
 /**
  * Utilitários centrais de formatação para o sistema Controle de Envelopes (pt-BR)
  */
+import { ehMeiaNoiteUtc } from '@/lib/datasCalendario'
 
 /**
  * Formata data no padrão dd/mm/aaaa
- * Aceita Date, string ISO ou timestamp
+ * Aceita Date, string ISO ou timestamp.
+ *
+ * Datas calendário ("yyyy-mm-dd" ou meia-noite UTC "yyyy-mm-dd 00:00:00.000Z",
+ * como data_movimento gravado pelo PocketBase) são formatadas direto da
+ * string, SEM new Date(): a meia-noite UTC convertida para o fuso do Brasil
+ * (UTC-3) cairia no dia anterior. Timestamps reais (com hora de evento, como
+ * created) continuam no fuso local.
  */
 export function formatarData(data: string | Date | number | null | undefined): string {
   if (!data) return '-'
   try {
+    if (typeof data === 'string') {
+      const m = data.trim().match(/^(\d{4})-(\d{2})-(\d{2})(.*)$/)
+      if (m && ehMeiaNoiteUtc(m[4])) {
+        return `${m[3]}/${m[2]}/${m[1]}`
+      }
+    }
     const d = typeof data === 'string' || typeof data === 'number' ? new Date(data) : data
     if (isNaN(d.getTime())) return '-'
     const dia = String(d.getDate()).padStart(2, '0')
