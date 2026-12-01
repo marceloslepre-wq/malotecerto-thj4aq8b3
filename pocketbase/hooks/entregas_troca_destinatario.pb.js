@@ -1,21 +1,26 @@
+/// <reference path="../pb_data/types.d.ts" />
 /**
  * Endpoint customizado: POST /backend/v1/entregas/{id}/trocar-destinatario
  * Troca o destinatário de uma entrega que ainda NÃO foi confirmada.
  *
- * Regras:
+ * Regras (opção simples, SEM migração de schema):
  * - Autenticado
  * - Quem pode trocar: quem enviou a entrega (entregou_por) OU usuário de papel
  *   'gestor' da mesma empresa (cliente_id)
  * - A entrega DEVE estar com situacao == 'aguardando' (confirmada/cancelada recusa)
  * - PIN de quem troca é conferido
- * - Novo destinatário: usuário ATIVO da MESMA empresa (cliente_id), mesmo
- *   papel de destino (role == papel_destino da entrega), diferente do atual
- *   e diferente de quem troca (não se entrega para si mesmo)
+ * - Novo destinatário: usuário ATIVO da MESMA empresa (cliente_id), mesmo papel
+ *   de destino (mesmo role do destinatário atual), diferente do atual, diferente
+ *   de quem troca e diferente de quem enviou
+ * - Só muda recebeu_por na entrega (sem campos novos). papel_destino permanece.
  * - Volumes permanecem com quem enviou (responsavel_atual continua entregou_por,
  *   situacao 'em_entrega', entrega_atual segue a mesma entrega)
- * - Entrega: recebeu_por = novo, papel_destino recalculado pelo role do novo,
- *   destinatario_original (se vazio) = recebedor anterior
- * - Grava histórico permanente ('alteracao_destinatario') e linha do tempo dos volumes
+ * - Grava histórico permanente ('alteracao_destinatario') com volumes_ids da
+ *   entrega — assim o registro aparece na linha do tempo de cada volume, que
+ *   consulta o histórico por volumes_ids/malote/lacre.
+ *
+ * PocketBase v0.23+ JSVM: rota custom recebe (e) com e.auth,
+ * e.request.pathValue("id") e e.requestInfo().body. Helpers DENTRO do handler.
  */
 
 routerAdd('POST', '/backend/v1/entregas/{id}/trocar-destinatario', (e) => {
@@ -36,7 +41,7 @@ routerAdd('POST', '/backend/v1/entregas/{id}/trocar-destinatario', (e) => {
 
     const clienteId = authUser.getString('cliente_id')
 
-    // 1. Busca a entrega
+    // 1. Busca a entrega (isolamento multi-tenant)
     let entrega
     try {
       entrega = $app.findRecordById('entregas', id)
@@ -47,7 +52,7 @@ routerAdd('POST', '/backend/v1/entregas/{id}/trocar-destinatario', (e) => {
       return jsonErro(404, 'Entrega não encontrada.')
     }
 
-    // 2. Situação: só aguardando pode trocar
+    // 2. Situação: só aguardando pode trocar (confirmada/cancelada recusa)
     if (entrega.getString('situacao') !== 'aguardando') {
       return jsonErro(
         400,
@@ -88,6 +93,10 @@ routerAdd('POST', '/backend/v1/entregas/{id}/trocar-destinatario', (e) => {
       return jsonErro(400, 'Não é possível direcionar a entrega para você mesmo.')
     }
 
+    if (novoDestinatarioId === entrega.getString('entregou_por')) {
+      return jsonErro(400, 'Não é possível direcionar a entrega para quem a enviou.')
+    }
+
     let novoRecebedor
     try {
       novoRecebedor = $app.findRecordById('users', novoDestinatarioId)
@@ -108,15 +117,15 @@ routerAdd('POST', '/backend/v1/entregas/{id}/trocar-destinatario', (e) => {
       return jsonErro(400, 'Não é possível direcionar a entrega para o administrador do sistema.')
     }
 
-    // Mesmo papel de destino (mesma lista de hoje)
-    const papelDestinoAtual = entrega.getString('papel_destino')
-    if (papelDestinoAtual && papelNovo !== papelDestinoAtual) {
-      return jsonErro(
-        400,
-        'O novo destinatário precisa ser do mesmo papel de destino da entrega (' +
-          papelDestinoAtual +
-          ').',
-      )
+    // Mesmo papel de destino (mesma lista de hoje): o novo usuário precisa ter o
+    // mesmo role do destinatário atual da entrega.
+    let papelAnterior = ''
+    try {
+      const recebedorAnterior = $app.findRecordById('users', recebedorAnteriorId)
+      papelAnterior = recebedorAnterior.getString('role')
+    } catch (_) {}
+    if (papelAnterior && papelNovo !== papelAnterior) {
+      return jsonErro(400, 'O novo destinatário precisa ser do mesmo papel de destino da entrega.')
     }
 
     // Nomes para o histórico
@@ -139,10 +148,11 @@ routerAdd('POST', '/backend/v1/entregas/{id}/trocar-destinatario', (e) => {
     $app.runInTransaction((txApp) => {
       const itens = txApp.findRecordsByFilter(
         'entrega_volumes',
-        "entrega = '" + id + "'",
+        'entrega = {:entregaId}',
         'created',
         500,
         0,
+        { entregaId: id },
       )
 
       const volsIdsArray = []
@@ -161,25 +171,14 @@ routerAdd('POST', '/backend/v1/entregas/{id}/trocar-destinatario', (e) => {
             maloteIdHist = vol.getString('malote')
             lacreHist = vol.getString('lacre')
           }
-          // Linha do tempo do volume: registro no histórico coberto pelo volumes_ids
-          // (a timeline do volume consulta o histórico por volumes_ids/malote/lacre)
         } catch (_) {}
       }
 
-      // Entrega: aponta para o novo destinatário
-      // destinatario_original preserva o PRIMEIRO destinatário
-      let destinatarioOriginal = entrega.getString('destinatario_original')
-      if (!destinatarioOriginal) {
-        destinatarioOriginal = recebedorAnteriorId
-      }
-      entrega.set('destinatario_original', destinatarioOriginal)
+      // Entrega: aponta para o novo destinatário (só recebeu_por muda)
       entrega.set('recebeu_por', novoRecebedor.id)
-      entrega.set('papel_destino', papelNovo)
-      entrega.set('destinatario_trocado_em', agora)
-      entrega.set('destinatario_trocado_por', authUser.id)
       txApp.save(entrega)
 
-      // Histórico permanente + linha do tempo dos volumes
+      // Histórico permanente + linha do tempo dos volumes (via volumes_ids)
       try {
         const histCol = txApp.findCollectionByNameOrId('historico')
         const hist = new Record(histCol)
