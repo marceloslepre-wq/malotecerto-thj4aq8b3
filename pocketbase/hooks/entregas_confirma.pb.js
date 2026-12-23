@@ -18,7 +18,7 @@
  *     - devolve volume para responsavel_atual anterior (quem entregou)
  *     - situacao passa a 'divergencia'
  *     - limpa entrega_atual
- *     - se malote, libera malote (disponivel) e NÃO grava lacre em lacres_usados
+ *     - se malote, o malote continua 'em_uso' (segue lacrado com o volume em divergência)
  * - Marca a entrega como 'confirmada' com timestamp confirmado_em
  *
  * PocketBase v0.23+:
@@ -166,6 +166,11 @@ routerAdd('POST', '/backend/v1/entregas/{id}/confirmar', (e) => {
               const lacreRec = new Record(lacresUsadosCol)
               lacreRec.set('lacre', lacreDigitado)
               lacreRec.set('volume', volumeId)
+              // Mesmo cliente_id do volume: sem ele o índice único (cliente_id, lacre)
+              // não pega a duplicata e grava um registro órfão a cada etapa.
+              if (volume.getString('cliente_id')) {
+                lacreRec.set('cliente_id', volume.getString('cliente_id'))
+              }
               txApp.save(lacreRec)
             } catch (_) {
               // Lacre já registrado anteriormente
@@ -215,17 +220,11 @@ routerAdd('POST', '/backend/v1/entregas/{id}/confirmar', (e) => {
             volume.set('entrega_atual', '')
           } catch (_) {}
 
-          // Se for malote recusado, volta o malote para disponível
-          if (isMalote) {
-            const maloteId = volume.getString('malote')
-            if (maloteId) {
-              try {
-                const maloteRec = txApp.findRecordById('malotes', maloteId)
-                maloteRec.set('situacao', 'disponivel')
-                txApp.save(maloteRec)
-              } catch (_) {}
-            }
-          }
+          // Malote recusado CONTINUA "em uso": ele segue lacrado com este volume,
+          // que volta ao remetente em divergência. Liberar o malote aqui fazia ele
+          // aparecer como Disponível para um novo lacre e, depois que o Gestor
+          // resolvia a divergência, o botão "Abrir e liberar malote" não aparecia
+          // (a tela exige malote em uso).
         }
 
         txApp.save(itemRegistro)

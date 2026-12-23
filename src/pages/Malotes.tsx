@@ -150,9 +150,16 @@ export default function Malotes() {
           // Volumes pertencentes a este malote
           const volumesDoMalote = volumes.filter((v) => v.malote === m.id)
 
-          // Volume atual em uso (não cancelado e não aberto pelo gestor)
+          // Volume atual em uso: ignora os encerrados (cancelado, aberto/conferido
+          // pelo gestor, extraviado) — senão o malote já liberado continuava
+          // mostrando o lacre antigo como "atual".
           const volAtual = volumesDoMalote.find(
-            (v) => v.situacao !== 'cancelado' && v.situacao !== 'aberto_pelo_gestor',
+            (v) =>
+              v.situacao !== 'cancelado' &&
+              v.situacao !== 'aberto_pelo_gestor' &&
+              v.situacao !== 'conferido' &&
+              v.situacao !== 'conferido_com_diferenca' &&
+              (v.situacao as string) !== 'extraviado',
           )
 
           // Histórico de lacres: agrupar por lacre para identificar quem lacrou (Caixa) e quem abriu (Gestor)
