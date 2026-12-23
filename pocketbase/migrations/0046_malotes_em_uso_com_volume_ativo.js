@@ -14,7 +14,14 @@
  */
 migrate(
   (app) => {
-    const ativas = ['na_loja', 'em_entrega', 'com_motorista', 'com_financeiro', 'com_gestor', 'divergencia']
+    const ativas = [
+      'na_loja',
+      'em_entrega',
+      'com_motorista',
+      'com_financeiro',
+      'com_gestor',
+      'divergencia',
+    ]
     const filtroAtivas = ativas.map((s) => "situacao = '" + s + "'").join(' || ')
 
     let malotes = []
