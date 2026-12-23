@@ -55,17 +55,13 @@ migrate(
       if (empresaExiste(u.getString('cliente_id'))) continue
 
       const uid = u.id
-      let cid = primeiroClienteId(
-        'entregas',
-        'recebeu_por = {:uid} || entregou_por = {:uid}',
-        { uid: uid },
-      )
+      let cid = primeiroClienteId('entregas', 'recebeu_por = {:uid} || entregou_por = {:uid}', {
+        uid: uid,
+      })
       if (!cid) {
-        cid = primeiroClienteId(
-          'volumes',
-          'criado_por = {:uid} || responsavel_atual = {:uid}',
-          { uid: uid },
-        )
+        cid = primeiroClienteId('volumes', 'criado_por = {:uid} || responsavel_atual = {:uid}', {
+          uid: uid,
+        })
       }
       if (!cid) {
         const lojaId = u.getString('loja')
